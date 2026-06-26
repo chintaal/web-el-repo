@@ -1,0 +1,15 @@
+.env
+.env.*
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+.ruff_cache
+uploads/
+*.egg-info
+.venv
+dist/
+.git
+.gitignore
+README.md
+*.md

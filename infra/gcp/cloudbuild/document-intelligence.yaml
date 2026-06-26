@@ -1,0 +1,22 @@
+# Document Intelligence Cloud Build — used by infra/gcp/deploy.sh
+#
+# Manual:
+#   gcloud builds submit . --config=infra/gcp/cloudbuild/document-intelligence.yaml \
+#     --substitutions=_IMAGE=REGION-docker.pkg.dev/PROJECT/textbook-tools/textbook-document-intelligence
+
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    env:
+      - 'DOCKER_BUILDKIT=1'
+    args:
+      - build
+      - '-t'
+      - '${_IMAGE}'
+      - '.'
+    dir: 'document-intelligence'
+
+images:
+  - '${_IMAGE}'
+
+substitutions:
+  _IMAGE: 'asia-south1-docker.pkg.dev/${PROJECT_ID}/textbook-tools/textbook-document-intelligence'

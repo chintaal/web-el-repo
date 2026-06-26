@@ -1,0 +1,114 @@
+\chapter{Theory and Fundamentals}
+
+Before implementing a textbook-to-Anki conversion platform, several domains must be understood: the cognitive science behind spaced repetition, the technical challenges of PDF structure extraction, microservice decomposition principles, and the specific frameworks chosen for this project. This chapter establishes those foundations and introduces the acronyms and symbols used throughout the report.
+
+\section{Spaced Repetition and the Forgetting Curve}
+
+Human memory decays over time following a predictable curve first measured by Ebbinghaus \cite{ebbinghaus1885memory}. Without review, newly learned material is largely forgotten within days. Spaced repetition systems counter this decay by scheduling reviews at increasing intervals---just before the learner would forget---maximizing retention per minute of study.
+
+Anki \cite{anki2024manual} stores flashcards as \emph{notes} grouped into \emph{decks}. Each review updates scheduling metadata (interval, ease factor, due date). The modern \gls{fsrs} algorithm \cite{jarvis2024fsrs} models memory as a stochastic process and optimizes review timing using machine-learned parameters, replacing the simpler SM-2 formula.
+
+Textbook Tools adopts a pedagogical model aligned with retrieval-practice research \cite{karpicke2012retrieval}: card fronts present a short recall cue (heading or lead-in sentence), while card backs reveal a large PDF region showing the answer \emph{in spatial context}. This implements pretesting---the learner strains to recall before seeing the full passage---rather than presenting isolated atomic facts.
+
+\section{PDF Document Structure}
+
+A \gls{pdf} file describes pages as a sequence of drawing operators: text runs with font metrics, vector paths, and embedded images. Unlike markup languages (HTML, LaTeX), PDF does not encode logical document structure (chapter, section, paragraph) as first-class metadata---except when the publisher embeds an \emph{outline} (bookmark tree) or tagged PDF structure.
+
+Structure extraction therefore relies on heuristics and learned models:
+
+\subsection{Embedded Outlines and Table of Contents}
+
+When present, \texttt{Document.get\_toc()} via PyMuPDF \cite{pymupdf2024} returns bookmark entries with title, level, and page number at confidence $\approx 0.95$. Regex-based TOC scanning of the first 50 pages provides a fallback (confidence $\approx 0.85$) by matching dotted-leader lines such as \texttt{1.2.3 Title ... 42}.
+
+\subsection{Layout-Based Heading Detection}
+
+Font-size outliers relative to the median body size ($\geq 1.25\times$) combined with bold flags and short line length ($\leq 140$ characters) indicate headings. Bounding boxes are normalized to $[0,1]$ page-fraction coordinates immediately, ensuring resolution independence across rendering DPIs.
+
+\subsection{Deep-Learning Parsers}
+
+Docling \cite{docling2024} converts PDFs to a JSON block list via an HTTP sidecar, mapping labels such as \texttt{section\_header} and \texttt{picture} to typed blocks. MinerU \cite{mineru2024} produces a nested \texttt{para\_blocks} structure with separate caption and footnote children. Both run out-of-process so heavy model weights never load into the main API.
+
+\subsection{OCR Fallback}
+
+For pages with fewer than 50 characters (indicating scanned content), Tesseract \cite{tesseract2024} rasterizes the page at 200 DPI and emits word-level blocks with confidence scores normalized to $[0,1]$.
+
+\section{Multi-Parser Fusion}
+
+When multiple parsers agree on a heading---same page, overlapping bounding box (IoU $\geq 0.4$), or fuzzy title match (token-set ratio $\geq 90$)---confidence increases via a weighted formula:
+
+\begin{equation}
+\label{eqn:heading-conf}
+C_h = w_a \cdot A + w_n \cdot N + w_g \cdot G
+\end{equation}
+
+where $A = \min(1, |\text{sources}|/2)$ is parser agreement, $N \in \{0,1\}$ indicates parsed numbering, $G \in \{0.5, 1.0\}$ reflects geometry availability, and default weights are $w_a=0.4$, $w_n=0.3$, $w_g=0.3$. Equation~\ref{eqn:heading-conf} ensures that independently corroborated headings score higher than single-source candidates.
+
+Parser agreement between engines is quantified by Jaccard similarity $J$ on the set of $(page, normalized\_title)$ tuples:
+
+\begin{equation}
+\label{eqn:jaccard}
+J(A,B) = \frac{|A \cap B|}{|A \cup B|}
+\end{equation}
+
+\section{Microservices Architecture}
+
+Newman \cite{martin2017microservices} defines microservices as independently deployable components organized around business capabilities, communicating via lightweight protocols. Textbook Tools applies four service boundaries:
+
+\begin{itemize}
+\item \textbf{Frontend} --- presentation and authoring UX only; never calls ML parsers directly.
+\item \textbf{Backend} --- system of record (users, books, chapters, cuts, cards); orchestrates PDF reads and deck export.
+\item \textbf{Document Intelligence} --- stateless PDF analysis; returns structured \texttt{AnalyzeResponse} JSON; owns no database.
+\item \textbf{anki-svc} --- wraps Anki's thread-affine \texttt{Collection} object for multi-tenant review and export.
+\end{itemize}
+
+This separation keeps GPL-licensed Anki code isolated, prevents torch/model dependencies from destabilizing the request-critical API, and allows DI to scale independently.
+
+\section{Technology Stack}
+
+Table~\ref{tab:tech-stack} summarizes the technologies used in each layer.
+
+\begin{table}[htb]
+\fontsize{10}{12}\selectfont
+\caption{Technology stack by service layer}
+\label{tab:tech-stack}
+\begin{tabular}{|p{3.2cm}|p{4.5cm}|p{3.5cm}|}
+\hline
+\textbf{Layer} & \textbf{Technologies} & \textbf{Role} \\
+\hline
+Frontend & SvelteKit, Vite, TypeScript & Upload UI, tree editor, cut editor, deck builder \\
+\hline
+Backend & FastAPI, SQLAlchemy, Alembic, PostgreSQL 18 & Persistence, auth, PDF rendering, deck assembly \\
+\hline
+Document Intelligence & FastAPI, PyMuPDF, Docling, MinerU, Tesseract & Structure extraction, fusion, confidence scoring \\
+\hline
+Anki Service & FastAPI, anki PyPI wheel (Rust core) & Collection management, FSRS review loop \\
+\hline
+Infrastructure & Docker Compose, GCS (optional) & Local and cloud deployment \\
+\hline
+Auth & Supabase JWT (RS256/HS256) & Learner identity and ownership \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{FastAPI and Async Python}
+
+FastAPI \cite{fastapi2024} provides automatic request validation via Pydantic models, OpenAPI schema generation, and native async support. All three Python services expose \texttt{/health} and \texttt{/ready} endpoints for container orchestration health checks.
+
+\subsection{SvelteKit Frontend}
+
+SvelteKit \cite{sveltekit2024} uses file-based routing under \texttt{routes/(app)/tb/books/[id]/} for the textbook workspace. Server-side rendering in \texttt{+layout.server.ts} parallel-fetches book metadata, cuts, and chapter trees. Shared state lives in a Svelte store (\texttt{bookWorkspace.ts}) consumed by tree, cutter, and deck-builder screens.
+
+\subsection{PostgreSQL and JSONB}
+
+PostgreSQL 18 stores relational entities (books, chapters, cuts, cards) alongside JSONB documents (\texttt{BookTree.tree\_json}, \texttt{Chapter.topic\_tree\_json}). GIN indexes on JSONB columns and composite B-tree indexes on \texttt{(book\_id, level, order)} optimize tree queries.
+
+\section{Anki Export Fundamentals}
+
+Anki decks are hierarchical: \texttt{Book::Chapter::Section}. Notes reference a \emph{notetype} (field schema) and generate one or more \emph{cards} per note depending on templates. Textbook Tools defines two fixed notetypes (text and image) with immutable model IDs. Region cuts are rendered to PNG, optionally stitched vertically when content spans multiple page-cuts, and embedded in card backs via \texttt{genanki} \cite{genanki2020}.
+
+\section{Tools and Development Environment}
+
+Development uses Poetry for Python dependency management (3.11+), Node.js 20+ for the frontend, and Docker Compose for multi-service orchestration. Environment profiles (\texttt{local}, \texttt{docker}, \texttt{production}) are switched via \texttt{./scripts/switch-env.sh}. Database migrations are managed by Alembic with a single head revision chain.
+
+\medskip
+This chapter established the cognitive, document-processing, and architectural foundations required for the system design presented in Chapter~3. The next chapter translates these concepts into concrete requirements, component diagrams, and data models.

@@ -1,0 +1,40 @@
+\chapter{Conclusion and Future Scope}
+
+Textbook Tools was conceived to close the gap between passive textbook reading and active spaced-repetition study. This final chapter summarizes what was accomplished against the stated objectives, acknowledges limitations, and outlines directions for extending the platform.
+
+\section{Conclusion}
+
+Engineering and medical students invest significant time converting textbook content into reviewable flashcards, yet no integrated tool existed to automate structure detection, enable interactive refinement, and export Anki-compatible decks with transparent confidence scoring. Textbook Tools addresses this need through a four-service microservices platform spanning a SvelteKit frontend, FastAPI backend, stateless document-intelligence service, and Anki collection wrapper.
+
+Against the three project objectives: (1)~\emph{microservices architecture}---four services with clear ownership boundaries deploy via Docker Compose and communicate over stable HTTP contracts; PostgreSQL persists all user library data while DI remains stateless; (2)~\emph{deterministic parsing with confidence}---ChapterDetector, tree-cutter, and DI fusion produce hierarchical structures with per-element confidence $C \in [0,1]$ and source provenance, without LLM inference in the core path; (3)~\emph{browser authoring workspace}---seven integrated screens support upload through deck export, including tree editing, manual cutting, and AnkiConnect push.
+
+Quantitative highlights from testing include parser Jaccard agreement $J = 0.68$--$0.81$ across sample textbooks, DI overall confidence $C = 0.87$ on a 412-page digital text, 847 cards exported as a 42 MB \texttt{.apkg} with successful Anki import, and tree-cutter processing under 25 seconds for sub-500-page books with embedded outlines. The pretesting-oriented card model---recall cue front, whole-region back---implements retrieval-practice principles directly in the export pipeline.
+
+The additive migration strategy (legacy auto-cutter coexisting with tree-cutter via \texttt{origin\_module} tags) ensures users can adopt the new pipeline incrementally without losing prior manual work. Storage abstraction (\texttt{ensure\_local()}) provides local/GCS parity for development and cloud deployment.
+
+\section{Future Scope}
+
+Several extensions are planned or scaffolded:
+
+\begin{enumerate}
+\item \textbf{Adopt DI as primary ingestion} --- Wire \texttt{/analyze-document} into the main book pipeline, replacing self-contained PyMuPDF-only parsing while preserving the stable \texttt{AnalyzeResponse} contract.
+\item \textbf{Async jobs and caching} --- Content-hash-keyed result cache (DI Phase 4) to avoid re-parsing unchanged PDFs; background job queue for large textbooks.
+\item \textbf{Table and formula extraction} --- Populate \texttt{tables[].rows/cols} and handle mathematical notation in card backs (DI Phase 2).
+\item \textbf{Optional LLM disambiguation} --- Invoke models only for headings below a confidence threshold (DI Phase 3); implement \texttt{front\_mode="llm"} in deck preferences.
+\item \textbf{anki-svc production hardening} --- GCS-backed collection storage, cluster-wide advisory locks, media serving, and frontend integration for in-browser FSRS review.
+\item \textbf{Expanded input formats} --- DOCX, PPTX, HTML ingestion (DI Phase 5).
+\item \textbf{Mobile PWA} --- Offline-capable study mode once anki-svc review endpoints are frontend-integrated.
+\end{enumerate}
+
+Constraints that bound the current work---200 MB upload limit, digital-text PDF focus, single-instance anki-svc, no LLM in core path---should be documented to users and relaxed incrementally as each future phase completes.
+
+\section{Learning Outcomes of the Project}
+
+\begin{itemize}
+\item Gained practical experience designing and implementing a multi-service web application with FastAPI, SvelteKit, PostgreSQL, and Docker Compose orchestration.
+\item Understood PDF structure extraction techniques including embedded outlines, layout heuristics, multi-parser fusion, and confidence-weighted deduplication.
+\item Applied learning-science principles (spaced repetition, retrieval practice, pretesting) to flashcard design rather than treating cards as isolated fact pairs.
+\item Implemented deterministic, reproducible parsing pipelines and appreciated the engineering trade-offs versus LLM-based approaches.
+\item Integrated third-party ML parser sidecars (Docling, MinerU) as HTTP adapters without embedding heavy model dependencies in the API process.
+\item Developed skills in database schema evolution (Alembic migrations), JWT authentication, cloud storage abstraction, and Anki deck programmatic generation.
+\end{itemize}

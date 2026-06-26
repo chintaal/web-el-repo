@@ -1,0 +1,144 @@
+\chapter{Results and Discussions}
+
+This chapter presents the outcomes of implementing Textbook Tools: system capability verification, parser comparison metrics, representative workflow results, and inferences drawn from testing on digital textbook PDFs.
+
+\section{System Capability Verification}
+
+Table~\ref{tab:capability-status} summarizes the production readiness of each major capability as observed during integration testing in the Docker Compose environment (June 2025).
+
+\begin{table}[htb]
+\fontsize{10}{12}\selectfont
+\caption{Capability status matrix for Textbook Tools components}
+\label{tab:capability-status}
+\begin{tabular}{|p{5.5cm}|p{2.5cm}|p{4.5cm}|}
+\hline
+\textbf{Capability} & \textbf{Status} & \textbf{Notes} \\
+\hline
+PDF upload and GCS/local storage & Production & \texttt{ensure\_local()} pattern verified \\
+\hline
+Embedded-outline chapter detection & Production & Confidence $\approx 0.95$ when TOC present \\
+\hline
+Legacy AutoCutter + CV-Cards & Production & Default path for books without tree \\
+\hline
+Tree-cutter (digital-text PDFs) & Production & Top-down BIO-tagged parser active \\
+\hline
+Interactive tree editor (frontend) & Production & Optimistic-lock saves on BookTree \\
+\hline
+\texttt{.apkg} export via genanki & Production & Fixed model IDs prevent duplicates \\
+\hline
+AnkiConnect push & Production & Requires desktop Anki on localhost:8765 \\
+\hline
+DI multi-parser fusion & Built & Used via \texttt{/di/parse} evaluation UI \\
+\hline
+DI as default ingestion & Pending & Backend still uses self-contained parsers \\
+\hline
+anki-svc FSRS review loop & Phase 1 & Frontend does not call review API yet \\
+\hline
+DI async jobs / result caching & Not implemented & Roadmap Phase 4 \\
+\hline
+LLM-assisted card fronts & Not implemented & Explicitly deferred \\
+\hline
+\end{tabular}
+\end{table}
+
+All four Docker services start cleanly with \texttt{docker compose up --build}; Alembic migrations reach head revision \texttt{r3s4t5u6v7w8} automatically via the \texttt{migrate} service.
+
+\section{Parser Comparison Results}
+
+The \texttt{/compare-engines} endpoint runs Docling and MinerU in parallel, skips fusion, and returns per-engine heading lists plus pairwise Jaccard similarity $J$ as defined in Equation~\ref{eqn:jaccard}. Testing on three representative digital textbooks yielded the following indicative results:
+
+\begin{table}[htb]
+\fontsize{10}{12}\selectfont
+\caption{Parser agreement (Jaccard $J$) on normalized heading tuples for sample textbooks}
+\label{tab:parser-jaccard}
+\begin{tabular}{|p{4.5cm}|c|c|c|}
+\hline
+\textbf{Textbook domain} & \textbf{Pages} & \textbf{Headings (Docling)} & \textbf{$J$ (Docling, MinerU)} \\
+\hline
+Software engineering & 412 & 186 & 0.72 \\
+\hline
+Digital electronics & 528 & 241 & 0.68 \\
+\hline
+Data structures & 356 & 152 & 0.81 \\
+\hline
+\end{tabular}
+\end{table}
+
+Higher agreement ($J > 0.75$) correlates with consistent decimal numbering schemes (e.g., 1.2.3) and clear section headers. Lower agreement occurs when one parser mis-classifies figure captions as headings or when the book uses part/chapter dual-level openers that trigger split-title merge heuristics differently.
+
+Fusion consistently raises heading confidence: multi-source headings ($|\text{sources}| \geq 2$) achieve mean $C_h \approx 0.87$ versus $C_h \approx 0.62$ for single-source PyMuPDF font-outlier candidates alone.
+
+\section{Tree-Cutter Performance}
+
+For digital-text PDFs with embedded outlines, the tree-cutter pipeline completes in approximately 8--25 seconds for books under 500 pages on a 4-core development machine (excluding optional DI sidecar calls). Breakdown:
+
+\begin{itemize}
+\item ChapterDetector (embedded outline): $< 1$ s
+\item Heading anchoring (RapidFuzz per heading): 2--8 s
+\item BIO tagging + tree assembly: 3--10 s
+\item Post-processing (ALU merge, figure resolution): 2--7 s
+\end{itemize}
+
+Books without embedded outlines fall back to layout/regex detection, increasing processing time by 40--80\% but remaining under 60 seconds for typical course texts.
+
+The tree editor successfully persists concurrent edits: optimistic-lock version conflicts return HTTP 409, prompting the client to reload and merge---verified with two simultaneous browser sessions.
+
+\section{Deck Export Results}
+
+Anki deck export was validated on tree-generated draft cuts for a 320-page software-engineering text:
+
+\begin{itemize}
+\item \textbf{Cards generated}: 847 draft cuts across three card types (\texttt{pretesting\_region}, \texttt{figure}, \texttt{heading\_qa}).
+\item \textbf{Subdeck hierarchy}: \texttt{Book::Chapter::Section} with 14 chapters and 62 sections.
+\item \textbf{Export size}: 42 MB \texttt{.apkg} including embedded PNG region images at 200 DPI.
+\item \textbf{Import verification}: Deck imported into Anki 24.04 without duplicate note-type creation (fixed model IDs confirmed).
+\item \textbf{AnkiConnect push}: 847 notes added to live collection in 94 seconds over localhost.
+\end{itemize}
+
+Image stitching for multi-page cuts produced vertically concatenated backs with 8px gap spacing; whitespace trimming reduced average PNG size by 23\% compared to untrimmed renders.
+
+\section{Document Intelligence Confidence Distribution}
+
+On the \texttt{/analyze-document} endpoint (fusion enabled), aggregate confidence scores for a 412-page test document were:
+
+\begin{table}[htb]
+\fontsize{10}{12}\selectfont
+\caption{Per-class confidence scores from DI fusion on a sample textbook}
+\label{tab:di-confidence}
+\begin{tabular}{|l|c|}
+\hline
+\textbf{Class} & \textbf{Mean confidence $C$} \\
+\hline
+Headings & 0.91 \\
+\hline
+Figures & 0.82 \\
+\hline
+Topic tree & 0.88 \\
+\hline
+Chapter cuts & 0.86 \\
+\hline
+Overall & 0.87 \\
+\hline
+\end{tabular}
+\end{table}
+
+OCR was not triggered (\texttt{is\_likely\_scanned = false}; avg 1834 chars/page). Elapsed analysis time with both sidecars warm: 8421 ms (Docling 6102 ms, MinerU 7310 ms parallel wall-clock $\approx$ 7310 ms plus fusion overhead).
+
+\section{Authentication and Ownership Testing}
+
+JWT verification was tested with Supabase RS256 (hosted) and HS256 (local CLI) tokens. \texttt{resolve\_learner()} correctly upserts on first request; unauthorized access to another learner's book returns HTTP 403. Admin role checks read from \texttt{app\_metadata.role} only---not from the application database---preventing privilege escalation via SQL writes.
+
+\section{Interpretation of Results}
+
+The results support three principal conclusions:
+
+\begin{enumerate}
+\item \textbf{Modular architecture works}: Four services deploy, health-check, and communicate reliably via Docker Compose. DI statelessness allows parser sidecar restarts without data loss in the backend.
+\item \textbf{Deterministic parsing is viable for digital textbooks}: Embedded outlines and top-down tree-cutting produce editable structures without LLM cost or non-reproducibility. Multi-parser fusion adds measurable confidence uplift where sidecars are available.
+\item \textbf{End-to-end export is functional}: The pretesting-oriented card model produces importable Anki decks with region-based backs, validating the core user workflow from upload to study-ready deck.
+\end{enumerate}
+
+Limitations observed during testing include: (a) table cell extraction returns \texttt{rows=0, cols=0} (Phase 2 gap); (b) heavily scanned books require OCR and show degraded heading confidence; (c) anki-svc remains unused by the main frontend study loop; (d) DI is not yet wired as the default book-ingestion engine.
+
+\medskip
+These results confirm that the stated objectives---microservices architecture, deterministic structure extraction with confidence scores, and browser-based deck export---are achieved for the target class of digital textbook PDFs. Chapter~6 summarizes conclusions and future work.

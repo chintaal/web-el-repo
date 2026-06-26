@@ -1,0 +1,21 @@
+; Cloudflare DNS Records template for Cloud Run custom domains
+; Replace your-domain.example.com with your apex domain.
+; Set all records to DNS-only (gray cloud) in Cloudflare.
+
+; Apex domain - Cloud Run A records
+@  3600  IN  A  216.239.32.21
+@  3600  IN  A  216.239.34.21
+@  3600  IN  A  216.239.36.21
+@  3600  IN  A  216.239.38.21
+
+; AAAA records for IPv6 (optional but recommended)
+@  3600  IN  AAAA  2001:4860:4802:32::15
+@  3600  IN  AAAA  2001:4860:4802:34::15
+@  3600  IN  AAAA  2001:4860:4802:36::15
+@  3600  IN  AAAA  2001:4860:4802:38::15
+
+; www subdomain - points to textbook-frontend Cloud Run mapping
+www  3600  IN  CNAME  ghs.googlehosted.com.
+
+; api subdomain - points to textbook-backend Cloud Run mapping
+api  3600  IN  CNAME  ghs.googlehosted.com.

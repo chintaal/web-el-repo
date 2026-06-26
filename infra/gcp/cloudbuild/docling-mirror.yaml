@@ -1,0 +1,26 @@
+# Mirrors the Docling Serve image from quay.io into Artifact Registry.
+#
+# Cloud Run only accepts images from gcr.io, docker.pkg.dev, or docker.io.
+# This build pulls the upstream image and re-pushes it to the project's AR repo
+# so it can be deployed without a remote-repository setup.
+#
+# Called by infra/gcp/deploy.sh — not normally invoked manually.
+# Manual use:
+#   gcloud builds submit --no-source \
+#     --config=infra/gcp/cloudbuild/docling-mirror.yaml \
+#     --substitutions=_SOURCE_IMAGE=quay.io/docling-project/docling-serve-cpu:latest,\
+#                     _IMAGE=asia-south1-docker.pkg.dev/PROJECT/textbook-tools/docling-serve-cpu:latest
+
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['pull', '${_SOURCE_IMAGE}']
+
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['tag', '${_SOURCE_IMAGE}', '${_IMAGE}']
+
+images:
+  - '${_IMAGE}'
+
+substitutions:
+  _SOURCE_IMAGE: 'quay.io/docling-project/docling-serve-cpu:latest'
+  _IMAGE: 'asia-south1-docker.pkg.dev/${PROJECT_ID}/textbook-tools/docling-serve-cpu:latest'

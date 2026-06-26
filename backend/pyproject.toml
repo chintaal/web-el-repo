@@ -1,0 +1,69 @@
+[tool.poetry]
+name = "cogito-backend"
+version = "0.1.0"
+description = "FastAPI backend for Cogito — textbook tooling (/tb), CoachPilot, Coursito, and TimeTunes"
+authors = ["Your Name <you@example.com>"]
+readme = "README.md"
+package-mode = false
+
+[tool.poetry.dependencies]
+python = "^3.11"
+fastapi = "^0.109.0"
+uvicorn = {extras = ["standard"], version = "^0.27.0"}
+sqlalchemy = "^2.0.25"
+alembic = "^1.13.1"
+psycopg2-binary = "^2.9.9"
+pydantic = {extras = ["email"], version = "^2.5.3"}
+pydantic-settings = "^2.1.0"
+python-multipart = "^0.0.6"
+pymupdf = "^1.23.8"
+pillow = "^10.2.0"
+genanki = "^0.13.1"
+python-dotenv = "^1.0.0"
+httpx = "^0.26.0"
+rapidfuzz = "^3.14.3"
+google-cloud-storage = "^2.16.0"
+opencv-python-headless = "^4.9.0"
+scikit-learn = "^1.4.0"
+numpy = "^2.0.0"
+
+# Document-understanding parsing (Docling, MinerU, etc.) lives in the
+# separate `document-intelligence` service and is not installed in the
+# backend. Chapter detection here uses deterministic regex / layout / font
+# heuristics only.
+litellm = {version = ">=1.83,<2", python = ">=3.11,<3.14"}
+
+# JWT authentication — RS256 JWKS + HS256 fallback for Supabase Auth
+PyJWT = {extras = ["crypto"], version = "^2.8.0"}
+
+# CoachPilot RAG (Chroma vector store over KnowledgeBaseParsing/) and
+# Coursito YouTube audio processing
+openai = ">=1.0.0"
+chromadb = "^0.4.18"
+pydub = "^0.25.1"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^7.4.4"
+pytest-asyncio = "^0.23.3"
+httpx = "^0.26.0"
+black = "^24.1.1"
+ruff = "^0.1.14"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.black]
+line-length = 100
+target-version = ['py311']
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint.per-file-ignores]
+"alembic/*" = ["E402", "F401"]
+"app/services/auto_cutter.py" = ["E741"]
+"app/services/document_layout.py" = ["E741"]
+"app/services/ocr_service.py" = ["F401"]
+"app/services/markdown_toc_parser.py" = ["F841"]

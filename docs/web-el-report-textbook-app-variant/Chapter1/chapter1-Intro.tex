@@ -1,0 +1,145 @@
+\chapter{Introduction}
+
+Digital textbooks dominate academic and professional learning, yet the gap between reading a textbook and actively retaining its content remains wide. Learners who adopt evidence-based study techniques---particularly spaced repetition and retrieval practice---consistently outperform peers who rely on passive re-reading \cite{karpicke2012retrieval}. \gls{anki} is the de facto tool for spaced repetition, but creating high-quality flashcards from a 400-page engineering textbook can take dozens of hours of manual cropping, typing, and organization.
+
+This chapter introduces \textbf{Textbook Tools}, a full-stack platform that automates the textbook-to-\gls{anki} workflow. We establish the context and motivation, review prior work in spaced repetition and document understanding, state the problem and objectives, outline the methodology, and describe how the remainder of this report is organized.
+
+\section[Introduction]{\textbf{Introduction}}
+
+Engineering and medical students routinely annotate PDF textbooks, highlight key passages, and attempt to distill chapters into review notes. When those notes are converted into flashcards, the process is almost entirely manual: the learner identifies a question-worthy region, screenshots or copies text, formats front and back sides, and assigns deck hierarchy labels. For a single semester course with three reference texts, this overhead can exceed 40 hours---time better spent on retrieval practice itself.
+
+Concurrent advances in document-understanding research have produced capable PDF parsers. Docling \cite{docling2024} and MinerU \cite{mineru2024} can detect headings, figures, and tables from complex layouts. However, these tools operate as standalone utilities: they do not manage user libraries, do not expose confidence scores for human review, and do not connect to spaced-repetition export formats. A practical system must bridge document intelligence, user-controlled editing, and Anki-compatible deck generation.
+
+Textbook Tools addresses this gap with a deliberately modular architecture. Four cooperating services---frontend, backend, document-intelligence (\gls{di}), and \texttt{anki-svc}---each own a clear boundary. Heavy machine-learning parsers run in isolated sidecar containers; the backend remains the system of record for books, chapters, cuts, and cards; and Anki's GPL-licensed Rust core is accessed only through a dedicated wrapper service. Figure~\ref{fig:system-arch} illustrates the high-level data flow from PDF upload to deck export.
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[
+  svc/.style={draw, rounded corners, minimum width=2.6cm, minimum height=0.9cm, align=center, font=\small},
+  db/.style={draw, cylinder, shape border rotate=90, aspect=0.25, minimum height=0.8cm, minimum width=1.6cm, align=center, font=\small},
+  arr/.style={->, >=stealth, thick}
+]
+  \node[svc] (fe) at (0,0) {Frontend\\SvelteKit :5173};
+  \node[svc] (be) at (4,0) {Backend\\FastAPI :8039};
+  \node[svc] (di) at (8,0) {Document\\Intelligence :8040};
+  \node[svc] (anki) at (4,-2) {anki-svc\\:8060};
+  \node[db] (pg) at (0,-2) {PostgreSQL};
+  \node[svc] (side) at (8,-2) {Docling /\\MinerU sidecars};
+  \draw[arr] (fe) -- (be);
+  \draw[arr] (be) -- (di);
+  \draw[arr] (be) -- (anki);
+  \draw[arr] (be) -- (pg);
+  \draw[arr] (di) -- (side);
+\end{tikzpicture}
+\caption{High-level system architecture of Textbook Tools}
+\label{fig:system-arch}
+\end{figure}
+
+The platform targets \textbf{digital, selectable-text PDFs}---the common format of modern e-textbooks---while providing OCR fallback for partially scanned pages via Tesseract \cite{tesseract2024}. Results are deterministic and reproducible: the core parsing path uses geometry, regex, and font-metric heuristics rather than generative models, making outputs debuggable and cache-ready.
+
+\section[Literature Review]{\textbf{Literature Review}}
+
+\subsection{Spaced Repetition and Retrieval Practice}
+
+Ebbinghaus's pioneering work on the forgetting curve \cite{ebbinghaus1885memory} established that memory decay is predictable and can be countered through strategically timed review. Modern spaced-repetition systems schedule reviews at expanding intervals to maximize retention per unit study time. Anki \cite{anki2024manual} implements this model with user-created flashcards organized into hierarchical decks.
+
+The Free Spaced Repetition Scheduler (\gls{fsrs}) \cite{jarvis2024fsrs} replaces Anki's older SM-2 algorithm with a stochastic-shortest-path optimizer trained on large review datasets. FSRS is now the default scheduler in Anki's Rust core. Textbook Tools exports decks compatible with Anki's note types and can optionally push cards into a running desktop Anki instance via AnkiConnect; the separate \texttt{anki-svc} service exposes FSRS-powered review endpoints for future in-browser study.
+
+Karpicke and Roediger \cite{karpicke2012retrieval} demonstrated that \emph{retrieval practice}---actively recalling information before seeing the answer---produces stronger long-term retention than repeated study. This finding directly informs our card-design model: card fronts are short recall cues, while card backs show whole highlighted PDF regions in spatial context, implementing a pretesting / productive-failure pedagogy rather than atomic fact cards.
+
+\subsection{PDF Structure Extraction}
+
+Extracting logical structure from PDFs is inherently difficult because the format describes page layout, not document semantics \cite{smith2003pdf}. Three complementary approaches appear in the literature and in our implementation:
+
+\begin{enumerate}
+\item \textbf{Embedded outlines} --- PDF bookmarks from the publisher's table of contents, when present, offer near-perfect chapter boundaries (confidence $\approx 0.95$).
+\item \textbf{Layout analysis} --- font-size outliers, bold flags, and whitespace valleys indicate headings even without explicit TOC metadata \cite{pymupdf2024}.
+\item \textbf{Deep-learning parsers} --- Docling \cite{docling2024} and MinerU \cite{mineru2024} classify block types (heading, paragraph, caption, figure) using neural models, achieving strong results on academic and textbook layouts.
+\end{enumerate}
+
+Our document-intelligence service fuses outputs from multiple parsers, deduplicates headings via bounding-box IoU and fuzzy text matching (RapidFuzz \cite{rapidfuzz2024}), and emits per-element confidence scores---a design absent from standalone parser tools.
+
+\subsection{Microservices and Web Application Frameworks}
+
+Microservice architectures decompose monolithic applications into independently deployable services communicating over \gls{http}/\gls{rest} \cite{martin2017microservices}. Textbook Tools applies this pattern to isolate risk: ML parser sidecars can restart without affecting user data; the Anki GPL core stays out of the main API process; and the stateless DI service scales horizontally.
+
+FastAPI \cite{fastapi2024} provides async-capable Python APIs with automatic OpenAPI documentation, used for the backend, DI, and anki-svc. SvelteKit \cite{sveltekit2024} powers the frontend with file-based routing, server-side rendering for initial book loads, and reactive stores for the multi-step authoring workspace.
+
+\subsection{Anki Deck Generation}
+
+The \texttt{genanki} library \cite{genanki2020} programmatically constructs Anki note types, notes, and decks, outputting portable \texttt{.apkg} files. Textbook Tools uses fixed model IDs so re-importing a regenerated deck does not duplicate note types in the user's collection. Region-based cards are rendered to PNG via PyMuPDF at 200 DPI, whitespace-trimmed, and bordered before embedding in card backs.
+
+\section[Motivation]{\textbf{Motivation}}
+
+Manual flashcard creation from textbooks suffers from three persistent problems:
+
+\begin{itemize}
+\item \textbf{Time cost} --- Cropping figures, transcribing equations, and organizing subdecks scales linearly with book length.
+\item \textbf{Structural inconsistency} --- Without automated chapter detection, deck hierarchy drifts from the textbook's organization, making targeted review difficult.
+\item \textbf{Opaque quality} --- When structure is inferred automatically, users cannot tell which chapter boundaries are reliable and which need manual correction.
+\end{itemize}
+
+Textbook Tools is motivated by the observation that document parsers, pedagogical research on retrieval practice, and mature spaced-repetition tooling already exist---but no integrated product connects them with user-controlled review, confidence transparency, and reproducible export. Building this integration as a modular, open, deployable system addresses a real student workflow bottleneck.
+
+\section[Problem statement]{\textbf{Problem statement}}
+
+Given a PDF textbook, there is no readily available system that (a) automatically infers hierarchical chapter and section structure with quantified confidence, (b) allows the learner to review, edit, and refine content regions interactively, and (c) exports the result as a well-organized Anki deck---all while keeping parsing deterministic, debuggable, and independent of proprietary LLM APIs in the core ingestion path.
+
+\section[Objectives]{\textbf{Objectives}}
+
+The objectives of the project are:
+\begin{enumerate}
+\item To design and implement a microservices architecture that ingests PDF textbooks, persists user libraries, and exports Anki-compatible flashcard decks.
+\item To develop deterministic document-understanding and tree-cutting algorithms that produce hierarchical knowledge trees with per-element confidence scores from multi-parser fusion.
+\item To build a browser-based authoring workspace enabling upload, structure review, region editing, deck configuration, and \texttt{.apkg} export.
+\end{enumerate}
+
+\section[Brief Methodology of the project]{\textbf{Brief Methodology of the project}}
+
+The methodology follows the natural flow of a PDF through the system, as shown in Figure~\ref{fig:pipeline}.
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[
+  step/.style={draw, rounded corners, minimum width=2.2cm, minimum height=0.75cm, align=center, font=\small},
+  arr/.style={->, >=stealth}
+]
+  \node[step] (a) at (0,0) {Upload PDF};
+  \node[step] (b) at (2.8,0) {Geometry\\baseline};
+  \node[step] (c) at (5.6,0) {Parallel\\parsers};
+  \node[step] (d) at (8.4,0) {Fusion \&\\semantics};
+  \node[step] (e) at (11.2,0) {Tree edit\\\& cuts};
+  \node[step] (f) at (14,0) {Deck\\export};
+  \foreach \x/\y in {a/b, b/c, c/d, d/e, e/f} {
+    \draw[arr] (\x) -- (\y);
+  }
+\end{tikzpicture}
+\caption{End-to-end processing pipeline from PDF upload to Anki deck export}
+\label{fig:pipeline}
+\end{figure}
+
+After upload and storage (local disk or Google Cloud Storage), the backend invokes chapter detection and tree parsing. The document-intelligence service optionally evaluates parser quality via side-by-side engine comparison. Draft cuts are generated from the knowledge tree using a pretesting-oriented card model. Finally, \texttt{anki\_builder} renders regions to images and assembles nested subdecks. Docker Compose orchestrates all services for reproducible deployment.
+
+\section[Assumptions made / Constraints of the project]{\textbf{Assumptions made / Constraints of the project}}
+
+The following assumptions and constraints bound the validity of this work:
+
+\begin{itemize}
+\item Input documents are primarily \textbf{digital PDFs with a selectable text layer}. Heavily scanned books rely on OCR fallback and may produce lower confidence scores.
+\item The core parsing path is \textbf{deterministic and LLM-free}. Optional LLM-assisted disambiguation is deferred to a future phase.
+\item Maximum upload size is \textbf{200 MB} per PDF, reflecting typical textbook file sizes.
+\item \texttt{anki-svc} cluster-wide locking and GCS-backed collection storage are \textbf{scaffolded but not production-complete}; single-instance local deployment is assumed.
+\item Document-intelligence is currently a \textbf{parser evaluation tool}, not yet the default production ingestion engine for the main book pipeline.
+\item User authentication assumes \textbf{Supabase JWT} verification or a non-production debug bypass.
+\end{itemize}
+
+\section[Organization of the report]{\textbf{Organization of the report}}
+
+This report is organized as follows:
+\begin{itemize}
+\item Chapter~2 discusses the theoretical foundations of spaced repetition, PDF structure extraction, microservices design, and the technology stack employed.
+\item Chapter~3 presents system requirements, architecture, database design, and the document-intelligence pipeline design.
+\item Chapter~4 describes implementation details for the backend, document-intelligence service, frontend workspace, and Anki export module.
+\item Chapter~5 discusses results, parser comparison metrics, system capability status, and performance observations.
+\item Chapter~6 concludes the work, outlines future scope, and lists learning outcomes.
+\end{itemize}

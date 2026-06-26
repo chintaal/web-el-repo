@@ -1,0 +1,228 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: textbook-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - textbook_tools_postgres_data:/var/lib/postgresql
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+  migrate:
+    image: textbook-backend
+    pull_policy: never
+    container_name: textbook-migrate
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    volumes:
+      - ./backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: alembic upgrade head
+    restart: "no"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: textbook-backend
+    pull_policy: never
+    container_name: textbook-backend
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      BACKEND_HOST: 0.0.0.0
+      BACKEND_PORT: ${BACKEND_PORT:-8039}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
+      GCS_BUCKET_NAME: ${GCS_BUCKET_NAME}
+      STORAGE_EMULATOR_HOST: ${STORAGE_EMULATOR_HOST}
+      DOCUMENT_INTELLIGENCE_URL: ${DOCUMENT_INTELLIGENCE_URL:-http://document-intelligence:8040}
+    volumes:
+      - ./backend:/app
+    ports:
+      - "${BACKEND_PORT:-8039}:${BACKEND_PORT:-8039}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      document-intelligence:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8039/health\")'"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    command: uvicorn app.main:app --host 0.0.0.0 --port ${BACKEND_PORT:-8039} --reload
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+
+  anki-svc:
+    build:
+      context: ./anki-svc
+      dockerfile: Dockerfile
+    image: textbook-anki-svc
+    pull_policy: never
+    container_name: textbook-anki-svc
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-docker}
+      DATA_DIR: /data
+      CORS_ORIGINS: ${ALLOWED_ORIGINS:-*}
+      GCS_BUCKET_NAME: ${GCS_BUCKET_NAME}
+      STORAGE_EMULATOR_HOST: ${STORAGE_EMULATOR_HOST}
+      SUPABASE_JWT_SECRET: ${SUPABASE_JWT_SECRET}
+      SUPABASE_JWKS_URL: ${SUPABASE_JWKS_URL}
+      MAX_OPEN_COLLECTIONS: ${ANKI_SVC_MAX_OPEN_COLLECTIONS:-50}
+    volumes:
+      - ./anki-svc/app:/app/app
+      - anki_collections:/data
+    ports:
+      - "${ANKI_SVC_PORT:-8060}:8060"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8060/healthz\")'"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8060 --reload
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+  document-intelligence:
+    build:
+      context: ./document-intelligence
+      dockerfile: Dockerfile
+    image: textbook-document-intelligence
+    pull_policy: never
+    container_name: textbook-di
+    environment:
+      DI_HOST: 0.0.0.0
+      DI_PORT: ${DI_PORT:-8040}
+      DI_DEBUG: ${DI_DEBUG:-false}
+      DI_ALLOWED_ORIGINS: ${DI_ALLOWED_ORIGINS:-*}
+      DI_DOCLING_ENABLED: ${DI_DOCLING_ENABLED:-true}
+      DI_MINERU_ENABLED: ${DI_MINERU_ENABLED:-false}
+      DI_TESSERACT_ENABLED: ${DI_TESSERACT_ENABLED:-true}
+      DI_MAX_UPLOAD_SIZE: ${DI_MAX_UPLOAD_SIZE:-209715200}
+      DI_DOCLING_SERVE_URL: ${DI_DOCLING_SERVE_URL:-http://docling-serve:5001}
+      DI_MINERU_API_URL: ${DI_MINERU_API_URL:-}
+      DI_MINERU_BACKEND: ${DI_MINERU_BACKEND:-pipeline}
+      DI_MINERU_PARSE_METHOD: ${DI_MINERU_PARSE_METHOD:-auto}
+    volumes:
+      - di_temp:/tmp/di-temp
+    ports:
+      - "${DI_PORT:-8040}:${DI_PORT:-8040}"
+    depends_on:
+      docling-serve:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - "CMD-SHELL"
+        - "python -c 'import urllib.request, os; port = os.environ.get(\"DI_PORT\", \"8040\"); urllib.request.urlopen(\"http://localhost:\" + port + \"/health\")'"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+
+  docling-serve:
+    image: quay.io/docling-project/docling-serve-cpu:latest
+    container_name: textbook-docling
+    environment:
+      DOCLING_SERVE_ENABLE_UI: "false"
+    ports:
+      - "${DOCLING_SERVE_PORT:-5001}:5001"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:5001/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 300s
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 4G
+
+  fake-gcs:
+    image: fsouza/fake-gcs-server:latest
+    container_name: textbook-gcs
+    ports:
+      - "4443:4443"
+    volumes:
+      - ./gcs-data:/data
+    command: -scheme http -port 4443 -public-host fake-gcs:4443 -data /data
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: dev
+      args:
+        VITE_API_URL: ${VITE_API_URL}
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:-}
+    container_name: textbook-frontend
+    environment:
+      PORT: ${FRONTEND_PORT:-5173}
+      VITE_API_URL: ${VITE_API_URL}
+      VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
+      VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:-}
+      PRIVATE_API_URL: ${PRIVATE_API_URL:-http://backend:8039}
+      ORIGIN: ${ORIGIN:-http://localhost:${FRONTEND_PORT:-5173}}
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/static:/app/static
+      - ./frontend/svelte.config.js:/app/svelte.config.js
+      - ./frontend/vite.config.ts:/app/vite.config.ts
+      - ./frontend/tsconfig.json:/app/tsconfig.json
+    ports:
+      - "${FRONTEND_PORT:-5173}:5173"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+
+volumes:
+  textbook_tools_postgres_data:
+  di_temp:
+  anki_collections:

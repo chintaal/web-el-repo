@@ -1,0 +1,90 @@
+# Environment files
+.env
+.env.local
+backend/.env
+frontend/.env
+document-intelligence/.env
+# Keep templates committed
+!.env.example
+!envs/*.env
+!backend/.env.example
+!backend/.env.gcp.example
+!frontend/.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+backend/lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# SvelteKit
+.svelte-kit/
+build/
+package/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Application
+uploads/
+*.db
+*.sqlite3
+
+# Docker
+docker-compose.override.yml
+
+
+
+
+backend.log
+frontend.log
+*.log
+
+# Local devops backup snapshots (created by reorg; safe to delete)
+.devops-backup/
+
+frontend/e2e/screenshots
+*.webm
+
+*.env
+test-textbooks/*
+
+# Local Python virtualenvs (never commit)
+.venv/
+**/.venv/
+
+# Code graph tooling output (machine-specific paths)
+graphify-out/

@@ -1,0 +1,9 @@
+node_modules/
+build/
+.svelte-kit/
+.env
+.env.*
+.git
+.gitignore
+README.md
+*.md

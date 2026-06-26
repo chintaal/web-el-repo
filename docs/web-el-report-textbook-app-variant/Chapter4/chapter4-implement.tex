@@ -1,0 +1,145 @@
+\chapter{Implementation}
+
+This chapter documents the implementation of Textbook Tools across its four services. Each section follows the actual module structure in the repository, describing key algorithms, integration points, and deployment configuration.
+
+\section{Backend Implementation}
+
+The backend (\texttt{backend/app/}) is organized into \texttt{modules/tb/} (textbook pipeline) and \texttt{modules/core/} (learner identity).
+
+\subsection{Book Upload and Storage}
+
+\texttt{POST /books/} sanitizes filenames, rejects non-PDF and oversized uploads, resolves the authenticated learner, and calls \texttt{StorageService.save\_upload()}. In Docker/local mode files land in \texttt{UPLOAD\_DIR/books/\{uuid\}.pdf}; in production the same bytes upload to GCS when \texttt{GCS\_BUCKET\_NAME} is set. Every PDF read path calls \texttt{ensure\_local(file\_path)} first---downloading from GCS if the local copy is absent on an ephemeral Cloud Run instance.
+
+\subsection{Chapter Detection (Legacy Pipeline)}
+
+\texttt{ChapterDetector} executes up to five stages, stopping early on high confidence:
+\begin{enumerate}
+\item Embedded PDF outline via \texttt{fitz.Document.get\_toc()} (confidence 0.95).
+\item Regex TOC extraction from first $\sim$50 pages (0.85).
+\item Layout-based font-size clustering (0.65).
+\item Full-document chapter-page regex sweep (0.5--0.8).
+\item Supplementary font-size analysis (0.4--0.7).
+\end{enumerate}
+
+\texttt{AutoCutter} converts detected headings into \texttt{Cut} rows paired as \texttt{front}/\texttt{back} regions. An optional CV learning step (\texttt{/auto-cutter/learn}) trains visual heuristics from user-drawn examples.
+
+\subsection{Tree-Cutter Implementation}
+
+The tree-cutter module chain implements the top-down parser:
+
+\begin{itemize}
+\item \texttt{tree\_parser.py} --- spine extraction, heading anchoring, BIO tagging.
+\item \texttt{tree\_assembler.py} --- stack-based tree construction from tagged blocks.
+\item \texttt{tree\_post\_processor.py} --- figure resolution, ALU merging, orphan promotion.
+\item \texttt{tree\_cut\_drafter.py} --- draft cut generation with pretesting card model.
+\end{itemize}
+
+The resulting \texttt{KnowledgeTree} JSON is stored in \texttt{BookTree.tree\_json}. The frontend reads and writes this document wholesale; \texttt{BookTree.version} provides optimistic concurrency control.
+
+Both legacy and tree pipelines are \textbf{additive}: cuts are tagged with \texttt{origin\_module} so re-running one pipeline never deletes cuts from the other.
+
+\subsection{Anki Deck Assembly}
+
+\texttt{anki\_builder.py} uses two fixed \texttt{genanki} model IDs (1607392319 text, 1607392320 image). For each cut:
+\begin{enumerate}
+\item Render PDF region to PNG at \texttt{ANKI\_EXTRACT\_DPI=200}.
+\item Trim whitespace by pixel-density analysis; add rounded border.
+\item Stitch multi-page cuts vertically with gap spacing.
+\item Assign to nested subdeck per \texttt{hierarchy\_mode}.
+\end{enumerate}
+
+Export supports direct \texttt{.apkg} download and AnkiConnect push to \texttt{localhost:8765}.
+
+\subsection{PDF Rendering}
+
+\texttt{GET /pdf/books/\{id\}/pages/\{page\}} renders via PyMuPDF with \texttt{zoom = dpi/72}. Responses include ETag headers derived from content MD5 for browser caching.
+
+\subsection{Document-Intelligence Integration}
+
+Two integration points exist today:
+\begin{itemize}
+\item \texttt{/chapters/compare-engines} --- proxies to DI's \texttt{/compare-engines}.
+\item \texttt{/di/parse} --- standalone evaluation endpoint forwarding uploads to DI in strict mode (\texttt{parsers=["docling","mineru"]}, \texttt{enable\_ocr\_fallback=false}), also fetching raw per-engine payloads for side-by-side UI display.
+\end{itemize}
+
+The main book pipeline (\texttt{ChapterDetector}, tree-cutter) does \textbf{not} yet call DI for production ingestion---a deliberate mid-migration state with a stable wire contract ready for future adoption.
+
+\section{Document Intelligence Implementation}
+
+The DI service (\texttt{document-intelligence/di/}) is stateless FastAPI with no database.
+
+\subsection{Parser Adapters}
+
+Both Docling and MinerU adapters are HTTP clients, not in-process libraries:
+\begin{itemize}
+\item \textbf{Docling} --- \texttt{POST /v1/convert/file} to \texttt{docling-serve:5001}; maps JSON \texttt{texts[]}/\texttt{pictures[]} to \texttt{RawBlock} list; 600s timeout.
+\item \textbf{MinerU} --- \texttt{POST /file\_parse} to \texttt{mineru-api}; walks nested \texttt{para\_blocks[]}; 900s timeout.
+\end{itemize}
+
+Parser availability is probed at runtime via URL configuration---missing sidecars degrade gracefully without crashing the request.
+
+\subsection{Fusion Modules}
+
+Heading fusion (\texttt{di/fusion/headings/fuse.py}) implements candidate gathering, IoU/fuzzy dedupe, split chapter-title merge, cross-page TOC dedupe, and weighted confidence scoring. Figure linking (\texttt{di/fusion/figures/link.py}) pairs images with horizontally overlapping captions. Reading-order detection (\texttt{di/fusion/reading\_order/order.py}) handles two-column textbook layouts.
+
+\subsection{Semantics and Orchestration}
+
+\texttt{di/semantics/topic\_tree/builder.py} builds the topic tree via stack walk. \texttt{di/semantics/chapter\_cuts/cutter.py} selects chapter level and computes page ranges. \texttt{di/services/analyzer.py} orchestrates parallel parser invocation via \texttt{ThreadPoolExecutor} and exposes the \texttt{/compare-engines} endpoint with pairwise Jaccard scores.
+
+\section{Frontend Implementation}
+
+The SvelteKit frontend lives under \texttt{frontend/src/routes/(app)/tb/books/[id]/}.
+
+\subsection{Workspace Screens}
+
+\begin{table}[htb]
+\fontsize{10}{12}\selectfont
+\caption{Frontend workspace routes and purposes}
+\label{tab:frontend-routes}
+\begin{tabular}{|p{3.5cm}|p{8cm}|}
+\hline
+\textbf{Route} & \textbf{Purpose} \\
+\hline
+\texttt{tree/} & Hierarchical tree editor with synced PDF preview \\
+\hline
+\texttt{chapter-splitter/} & Manual chapter boundary adjustment \\
+\hline
+\texttt{pdf-cutter/} & Draw front/back cut rectangles on PDF pages \\
+\hline
+\texttt{auto-cutter/} & Review AI-proposed cut regions \\
+\hline
+\texttt{chapter/[id]/} & Per-chapter cards, topic tree, re-extract \\
+\hline
+\texttt{splits/} & Chapter gallery with bulk split/download \\
+\hline
+\texttt{anki-builder/} & Deck naming, hierarchy mode, export \\
+\hline
+\end{tabular}
+\end{table}
+
+\texttt{+layout.server.ts} parallel-fetches book, cuts, chapter tree, and stats with private-API-first/public-API-fallback for SSR resilience. Shared state resides in \texttt{lib/tb/stores/bookWorkspace.ts}.
+
+\section{anki-svc Implementation}
+
+\texttt{anki-svc/} wraps the official Anki Rust core via the Python \texttt{anki} wheel.
+
+\subsection{Thread Affinity}
+
+Each \texttt{CollectionSession} owns a \texttt{ThreadPoolExecutor(max\_workers=1)}. The \texttt{Collection} opens on that thread; all subsequent operations submit to the same executor, satisfying Anki's thread-affinity requirement and serializing access.
+
+\subsection{Multi-Tenant Management}
+
+\texttt{CollectionManager.run(user\_id, fn)} acquires a per-user \texttt{asyncio.Lock}, fetches or opens the user's session from an LRU cache (max 50 open collections), and executes \texttt{fn}. Eviction closes the least-recently-used session before opening a new one.
+
+\subsection{Review Loop}
+
+\texttt{GET /review/next} calls \texttt{col.sched.get\_queued\_cards()} and renders question/answer via Anki's template engine with FSRS interval labels. \texttt{POST /review/answer} validates queue head and delegates interval math entirely to Anki's scheduler.
+
+Storage hooks (\texttt{ensure\_local}, \texttt{flush}) are defined for GCS but currently log a warning and use local disk when \texttt{GCS\_BUCKET\_NAME} is set.
+
+\section{Deployment Implementation}
+
+Docker Compose (\texttt{docker-compose.yml}) orchestrates frontend, backend, DI, anki-svc, postgres, docling-serve, and a \texttt{migrate} init container. Environment profiles in \texttt{envs/} are activated via \texttt{./scripts/switch-env.sh}. Optional GCP deployment scripts under \texttt{infra/gcp/} support Cloud Run promotion.
+
+\medskip
+Implementation spans approximately 15 Python modules in the tree-cutter alone, 20+ DI fusion/semantics modules, and 7 frontend workspace routes---all integrated through documented HTTP contracts. Chapter~5 evaluates the resulting system's behavior and performance.

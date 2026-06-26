@@ -1,0 +1,25 @@
+# Frontend Cloud Build config
+# Used by infra/gcp/deploy.sh — builds the SvelteKit app with VITE_API_URL baked in.
+#
+# The backend URL is injected at build time via the _VITE_API_URL substitution.
+# infra/gcp/deploy.sh passes this automatically; for manual builds:
+#   gcloud builds submit . --config=infra/gcp/cloudbuild/frontend.yaml \
+#     --substitutions=_VITE_API_URL=https://your-backend.run.app
+
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - build
+      - '--build-arg'
+      - 'VITE_API_URL=${_VITE_API_URL}'
+      - '-t'
+      - '${_IMAGE}'
+      - '.'
+    dir: 'frontend'
+
+images:
+  - '${_IMAGE}'
+
+substitutions:
+  _IMAGE: 'asia-south1-docker.pkg.dev/${PROJECT_ID}/textbook-tools/textbook-frontend'
+  _VITE_API_URL: ''

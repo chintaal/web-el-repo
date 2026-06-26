@@ -1,0 +1,112 @@
+\chapter{API Reference and Configuration}
+\section{Service Ports and Health Endpoints}
+
+Table~\ref{apx:ports} lists default service ports used in the Docker Compose development environment.
+
+\begin{table}[htb]
+\fontsize{10}{12}\selectfont
+\caption{Default service ports in the Textbook Tools stack}
+\label{apx:ports}
+\begin{tabular}{|l|c|l|}
+\hline
+\textbf{Service} & \textbf{Port} & \textbf{Health endpoint} \\
+\hline
+Frontend (SvelteKit) & 5173 & --- \\
+\hline
+Backend (FastAPI) & 8039 & \texttt{/health} \\
+\hline
+Document Intelligence & 8040 & \texttt{/health}, \texttt{/ready} \\
+\hline
+anki-svc & 8060 & \texttt{/health} \\
+\hline
+PostgreSQL & 5432 & --- \\
+\hline
+docling-serve & 5001 & --- \\
+\hline
+\end{tabular}
+\end{table}
+
+\section{Document Intelligence Configuration}
+
+Key environment variables for the DI service:
+
+\begin{table}[htb]
+\fontsize{10}{12}\selectfont
+\caption{Document Intelligence environment variables}
+\label{apx:di-env}
+\begin{tabular}{|p{4.5cm}|p{2cm}|p{5.5cm}|}
+\hline
+\textbf{Variable} & \textbf{Default} & \textbf{Effect} \\
+\hline
+\texttt{DI\_MAX\_UPLOAD\_SIZE} & 200 MB & Reject uploads above limit \\
+\hline
+\texttt{DI\_DOCLING\_SERVE\_URL} & unset & Docling sidecar base URL \\
+\hline
+\texttt{DI\_MINERU\_API\_URL} & unset & MinerU sidecar base URL \\
+\hline
+\texttt{DI\_OCR\_TRIGGER\_CHARS\_PER\_PAGE} & 50 & Per-page OCR threshold \\
+\hline
+\texttt{DI\_RENDER\_DPI} & 200 & Rasterization DPI for Tesseract \\
+\hline
+\texttt{DI\_HEADING\_AGREEMENT\_WEIGHT} & 0.4 & Weight $w_a$ in Equation~\ref{eqn:heading-conf} \\
+\hline
+\texttt{DI\_INTERNAL\_SECRET} & unset & Require \texttt{X-Internal-Secret} header \\
+\hline
+\end{tabular}
+\end{table}
+
+\section{Sample AnalyzeResponse Schema}
+
+The following abbreviated JSON illustrates the DI wire contract returned by \texttt{POST /analyze-document}:
+
+\begin{tcblisting}{listing only,colback=gray!10!white,breakable,boxsep=0pt,top=1mm,bottom=1mm,left=1mm,right=1mm,
+listing options={
+language= {},
+basicstyle=\small\ttfamily,
+backgroundcolor=\color{gray!25},
+}}
+{
+  "document": {
+    "page_count": 412,
+    "has_text_layer": true,
+    "is_likely_scanned": false,
+    "parsers_used": ["docling", "mineru"],
+    "elapsed_ms": 8421.3
+  },
+  "headings": [{
+    "id": "h_a1b2c3d4e5",
+    "level": 1,
+    "title": "Software Processes",
+    "numbering": "2",
+    "confidence": 0.92,
+    "sources": ["docling", "mineru"]
+  }],
+  "topic_tree": [{ "id": "1", "title": "...", "children": [] }],
+  "chapter_cuts": [{ "start_page": 47, "end_page": 92 }],
+  "confidence": { "overall": 0.87 }
+}
+\end{tcblisting}
+
+\section{Quick Start Commands}
+
+\begin{tcblisting}{listing only,colback=gray!10!white,breakable,boxsep=0pt,top=1mm,bottom=1mm,left=1mm,right=1mm,
+listing options={
+language= bash,
+basicstyle=\small\ttfamily,
+backgroundcolor=\color{gray!25},
+}}
+# Start all services via Docker
+./scripts/switch-env.sh docker
+docker compose up --build
+
+# Run database migrations manually
+docker compose exec backend alembic upgrade head
+
+# Local native development
+./scripts/switch-env.sh local
+make install
+make dev-backend    # terminal 1
+make dev-frontend   # terminal 2
+\end{tcblisting}
+
+The frontend is available at \texttt{http://localhost:5173}; the backend API at \texttt{http://localhost:8039}.

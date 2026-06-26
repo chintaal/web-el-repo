@@ -1,0 +1,10 @@
+# anki-svc runtime deps. Pin `anki` to the version whose ts/ frontend you port.
+anki==25.9.4
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic-settings==2.7.1
+PyJWT==2.10.1
+python-multipart==0.0.20
+# dev/test
+pytest==8.3.4
+httpx==0.28.1

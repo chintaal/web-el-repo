@@ -1,0 +1,24 @@
+# Backend Cloud Build config
+# Used by infra/gcp/deploy.sh — builds the FastAPI backend image using BuildKit
+# so that --mount=type=cache directives in the Dockerfile are honored.
+#
+# For manual builds:
+#   gcloud builds submit backend/ --config=infra/gcp/cloudbuild/backend.yaml \
+#     --substitutions=_IMAGE=REGION-docker.pkg.dev/PROJECT/textbook-tools/textbook-backend
+
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    env:
+      - 'DOCKER_BUILDKIT=1'
+    args:
+      - build
+      - '-t'
+      - '${_IMAGE}'
+      - '.'
+    dir: 'backend'
+
+images:
+  - '${_IMAGE}'
+
+substitutions:
+  _IMAGE: 'asia-south1-docker.pkg.dev/${PROJECT_ID}/textbook-tools/textbook-backend'

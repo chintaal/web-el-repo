@@ -1,0 +1,172 @@
+\chapter{System Analysis and Design}
+
+With the theoretical foundations established, this chapter specifies the functional and non-functional requirements of Textbook Tools, presents the system architecture in detail, describes the database schema, and documents the design of the document-intelligence pipeline and the tree-cutter module.
+
+\section{Requirements Specification}
+
+\subsection{Functional Requirements}
+
+\begin{enumerate}
+\item \textbf{FR1 --- Book management}: Users shall upload PDF textbooks (max 200 MB), organize them under areas and topics, and view metadata (title, author, page count).
+\item \textbf{FR2 --- Structure detection}: The system shall infer chapter/section hierarchy from embedded outlines, TOC regex, layout heuristics, and optional multi-parser fusion.
+\item \textbf{FR3 --- Interactive editing}: Users shall review, rename, reorder, exclude, and manually adjust chapter boundaries and cut regions via a browser workspace.
+\item \textbf{FR4 --- Card generation}: The system shall draft flashcard cuts from knowledge-tree nodes using configurable card types and subdeck hierarchy modes.
+\item \textbf{FR5 --- Deck export}: Users shall download \texttt{.apkg} files or push decks to desktop Anki via AnkiConnect.
+\item \textbf{FR6 --- Parser evaluation}: Administrators shall compare Docling and MinerU outputs side-by-side with Jaccard agreement scores.
+\item \textbf{FR7 --- Authentication}: Authenticated users shall own private books; ownership shall be enforced via JWT-derived learner identity.
+\end{enumerate}
+
+\subsection{Non-Functional Requirements}
+
+\begin{enumerate}
+\item \textbf{NFR1 --- Determinism}: Core parsing shall produce reproducible outputs for the same PDF without LLM inference.
+\item \textbf{NFR2 --- Confidence transparency}: All inferred structure elements shall carry $C \in [0,1]$ confidence and source provenance lists.
+\item \textbf{NFR3 --- Modularity}: Services shall communicate only via documented HTTP APIs; no shared database between DI and backend.
+\item \textbf{NFR4 --- Scalability}: DI shall be stateless and horizontally scalable; parser sidecars shall restart independently.
+\item \textbf{NFR5 --- Storage parity}: The same upload/read code shall work against local disk (development) and GCS (production) via \texttt{ensure\_local()}.
+\end{enumerate}
+
+\section{System Architecture}
+
+Figure~\ref{fig:detailed-arch} expands the architecture with data stores and external integrations.
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners, minimum width=2.4cm, minimum height=0.85cm, align=center, font=\scriptsize},
+  arr/.style={->, >=stealth}
+]
+  \node[box] (browser) at (0,3) {Browser};
+  \node[box] (fe) at (0,1.5) {SvelteKit\\Frontend};
+  \node[box] (be) at (4,1.5) {FastAPI\\Backend};
+  \node[box] (di) at (8,1.5) {Document\\Intelligence};
+  \node[box] (anki) at (4,0) {anki-svc};
+  \node[box] (pg) at (0,0) {PostgreSQL 18};
+  \node[box] (gcs) at (8,0) {GCS / Local\\Storage};
+  \node[box] (docling) at (10.5,2.5) {docling-serve};
+  \node[box] (mineru) at (10.5,0.5) {mineru-api};
+  \node[box] (supa) at (-2,1.5) {Supabase\\Auth};
+  \draw[arr] (browser) -- (fe);
+  \draw[arr] (fe) -- node[above,font=\tiny]{REST} (be);
+  \draw[arr] (be) -- (di);
+  \draw[arr] (be) -- (anki);
+  \draw[arr] (be) -- (pg);
+  \draw[arr] (be) -- (gcs);
+  \draw[arr] (di) -- (docling);
+  \draw[arr] (di) -- (mineru);
+  \draw[arr] (fe) -- (supa);
+\end{tikzpicture}
+\caption{Detailed component architecture with external services}
+\label{fig:detailed-arch}
+\end{figure}
+
+The frontend communicates exclusively with the backend (\gls{api} port 8039). The backend proxies parser-comparison requests to DI (port 8040) and optionally to anki-svc (port 8060). PDF files reside in GCS or local \texttt{UPLOAD\_DIR}; PostgreSQL holds all structured metadata.
+
+\section{Database Design}
+
+The backend schema evolved through Alembic migrations from a flat cut-markup tool to a multi-tenant library with knowledge trees. The current entity-relationship structure is shown conceptually below:
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[
+  ent/.style={draw, minimum width=2cm, minimum height=0.6cm, align=center, font=\scriptsize},
+  rel/.style={->, >=stealth}
+]
+  \node[ent] (learner) at (0,0) {Learner};
+  \node[ent] (area) at (2.5,0) {Area};
+  \node[ent] (topic) at (5,0) {Topic};
+  \node[ent] (book) at (7.5,0) {Book};
+  \node[ent] (chapter) at (7.5,-1.5) {Chapter};
+  \node[ent] (cut) at (10,-1.5) {Cut};
+  \node[ent] (card) at (10,-3) {Card};
+  \node[ent] (tree) at (5,-1.5) {BookTree};
+  \draw[rel] (learner) -- (area);
+  \draw[rel] (area) -- (topic);
+  \draw[rel] (topic) -- (book);
+  \draw[rel] (book) -- (chapter);
+  \draw[rel] (chapter) -- (cut);
+  \draw[rel] (cut) -- (card);
+  \draw[rel] (book) -- (tree);
+\end{tikzpicture}
+\caption{Conceptual entity-relationship diagram of the backend schema}
+\label{fig:er-diagram}
+\end{figure}
+
+Key design decisions:
+\begin{itemize}
+\item \textbf{BookTree} stores the tree-cutter's \texttt{KnowledgeTree} as JSONB with optimistic-lock \texttt{version} for concurrent editor saves.
+\item \textbf{Chapter} is self-referential (\texttt{parent\_id}) with levels 0--3 (Chapter/Part through Topic).
+\item \textbf{Cut} uses normalized $[0,1]$ coordinates plus \texttt{absolute\_y}/\texttt{absolute\_height} for continuous-scroll positioning; \texttt{origin\_module} tags provenance (\texttt{manual}, \texttt{tree-cutter}, \texttt{auto-cutter}, etc.).
+\item \textbf{Card} links to \texttt{topic\_key} within the chapter's \texttt{topic\_tree\_json} for stable provenance strings.
+\end{itemize}
+
+\section{Document Intelligence Pipeline Design}
+
+The DI service implements a seven-stage pipeline, designed as a pure function from PDF bytes to \texttt{AnalyzeResponse}:
+
+\begin{enumerate}
+\item \textbf{Ingestion} --- Stream upload to a per-request temp workspace; compute SHA-256 content hash.
+\item \textbf{Geometry baseline} --- PyMuPDF emits line-level blocks with font size and bold flags; detect scan likelihood ($\text{avg\_chars\_per\_page} < 50$).
+\item \textbf{Parallel parsers} --- ThreadPoolExecutor invokes Docling and MinerU HTTP sidecars concurrently.
+\item \textbf{OCR fallback} --- Tesseract on weak pages only (per-page char count $< 50$).
+\item \textbf{Fusion} --- Heading dedupe, split chapter-title merge, cross-page TOC dedupe, figure--caption linking, two-column reading order.
+\item \textbf{Semantics} --- Stack-based topic-tree build; chapter-cut extraction at auto-selected level.
+\item \textbf{Confidence aggregation} --- Per-class and overall mean confidence, excluding empty classes.
+\end{enumerate}
+
+The wire contract (\texttt{AnalyzeResponse}) is version-stable: headings, figures, tables, topic\_tree, chapter\_cuts, confidence, and engines arrays. All element IDs are deterministic: \texttt{sha1("|".join(parts))[:10]}.
+
+\section{Tree-Cutter Design}
+
+The tree-cutter replaces bottom-up font-delta heuristics with a top-down approach:
+
+\begin{enumerate}
+\item Obtain chapter spine from \texttt{ChapterDetector} (embedded outline first).
+\item Anchor each heading to exact page position via RapidFuzz text matching (threshold 75).
+\item Tag every text block with \gls{bio} labels (\texttt{B-H1}..\\texttt{B-H4}, \texttt{B-BODY}, \texttt{B-FIGURE\_CAPTION}, etc.).
+\item Assemble nested tree via stack walk over tagged blocks.
+\item Post-process: figure resolution, \gls{alu} merging, orphan promotion to Frontmatter node.
+\item Persist as \texttt{BookTree.tree\_json}.
+\end{enumerate}
+
+Draft cuts (\texttt{tree\_cut\_drafter}) derive from the tree using pretesting card types: \texttt{pretesting\_region}, \texttt{figure}, and \texttt{heading\_qa}. Subdeck hierarchy follows \texttt{DeckPrefs.subdeck\_level} (\texttt{flat}/\texttt{chapter}/\texttt{section}/\texttt{full}).
+
+\section{API Design Overview}
+
+Table~\ref{tab:api-endpoints} lists representative backend endpoints grouped by capability.
+
+\begin{table}[htb]
+\fontsize{10}{12}\selectfont
+\caption{Representative backend API endpoints}
+\label{tab:api-endpoints}
+\begin{tabular}{|p{4.8cm}|p{2cm}|p{5.5cm}|}
+\hline
+\textbf{Endpoint} & \textbf{Method} & \textbf{Purpose} \\
+\hline
+\texttt{/books/} & POST & Upload PDF, create book record \\
+\hline
+\texttt{/pdf/books/\{id\}/pages/\{n\}} & GET & Render page to PNG (ETag cached) \\
+\hline
+\texttt{/chapters/detect} & POST & Run ChapterDetector on a book \\
+\hline
+\texttt{/tree/parse} & POST & Run tree-cutter, store BookTree \\
+\hline
+\texttt{/tree/cuts/draft} & POST & Generate draft cuts from tree \\
+\hline
+\texttt{/anki/generate} & POST & Build and download \texttt{.apkg} \\
+\hline
+\texttt{/chapters/compare-engines} & POST & Proxy to DI parser comparison \\
+\hline
+\texttt{/di/parse} & POST & Standalone parser evaluation upload \\
+\hline
+\end{tabular}
+\end{table}
+
+DI exposes \texttt{/analyze-document}, \texttt{/extract-structure}, \texttt{/extract-figures}, \texttt{/build-topic-tree}, and \texttt{/compare-engines}. Internal routes require \texttt{X-Internal-Secret} when configured.
+
+\section{Security Design}
+
+Authentication uses Supabase-issued JWTs verified via JWKS (RS256) or shared secret (HS256 for local CLI). An \texttt{Actor} dataclass captures \texttt{sub}, \texttt{email}, and admin role from \texttt{app\_metadata}. \texttt{resolve\_learner()} upserts a \texttt{Learner} row on first authenticated request. Book/area/topic ownership checks compare \texttt{learner\_id}; child entities inherit ownership through their parent book.
+
+\medskip
+This chapter translated requirements into architectural and data-model decisions. Chapter~4 describes how these designs were implemented in code across all four services.

@@ -1,0 +1,585 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,300..700;1,14..32,300..500&display=swap');
+@import "tailwindcss";
+@import "tw-animate-css";
+@plugin '@tailwindcss/forms';
+@plugin '@tailwindcss/typography';
+@custom-variant dark (&:is(.dark *));
+
+/* ─── Design Tokens — Ultra-minimal pro-tool ────────────────────────
+   Monochrome neutral base + ONE signature accent. The neutrals carry a
+   whisper of cool (hue 265 @ tiny chroma); only --primary/--ring carry
+   real color, and only the accent is ever swapped per subject (§accent). */
+:root {
+	--radius: 0.5rem;
+
+	/* ── Neutral base (light) ─────────────────────────────────────── */
+	--background:     oklch(0.992 0.001 265);
+	--foreground:     oklch(0.175 0.006 265);
+
+	--card:           oklch(1 0 0);
+	--card-foreground:oklch(0.175 0.006 265);
+
+	--popover:        oklch(1 0 0);
+	--popover-foreground: oklch(0.175 0.006 265);
+
+	/* THE single signature accent — refined indigo, used sparingly */
+	--primary:        oklch(0.52 0.205 264);
+	--primary-foreground: oklch(0.99 0 0);
+
+	--secondary:      oklch(0.97 0.002 265);
+	--secondary-foreground: oklch(0.27 0.006 265);
+
+	--muted:          oklch(0.968 0.002 265);
+	--muted-foreground: oklch(0.505 0.008 265);
+
+	--accent:         oklch(0.965 0.003 265);
+	--accent-foreground: oklch(0.24 0.006 265);
+
+	/* State colors — semantic, restrained (never used as brand) */
+	--destructive:    oklch(0.55 0.215 25);
+	--destructive-foreground: oklch(0.99 0 0);
+
+	--success:        oklch(0.55 0.14 155);
+	--success-foreground: oklch(0.99 0 0);
+
+	--warning:        oklch(0.72 0.15 80);
+	--warning-foreground: oklch(0.24 0.05 80);
+
+	--info:           oklch(0.55 0.16 250);
+	--info-foreground:oklch(0.99 0 0);
+
+	--border:         oklch(0.915 0.003 265);
+	--input:          oklch(0.9 0.004 265);
+	--ring:           oklch(0.52 0.205 264);
+
+	/* Charts — monochrome-leaning ramp + two muted state hues */
+	--chart-1: oklch(0.52 0.205 264);
+	--chart-2: oklch(0.62 0.13 264);
+	--chart-3: oklch(0.70 0.07 264);
+	--chart-4: oklch(0.55 0.14 155);
+	--chart-5: oklch(0.72 0.15 80);
+
+	/* Sidebar — near background, whisper border */
+	--sidebar:         oklch(0.984 0.002 265);
+	--sidebar-foreground: oklch(0.30 0.006 265);
+	--sidebar-primary: oklch(0.52 0.205 264);
+	--sidebar-primary-foreground: oklch(0.99 0 0);
+	--sidebar-accent:  oklch(0.955 0.003 265);
+	--sidebar-accent-foreground: oklch(0.20 0.006 265);
+	--sidebar-border:  oklch(0.92 0.003 265);
+	--sidebar-ring:    oklch(0.52 0.205 264);
+
+	/* Sizing */
+	--sidebar-width:      256px;
+	--sidebar-collapsed:  48px;
+	--header-height:      48px;
+
+	/* Density — compact is the pro-tool default; shell may set
+	   data-density="comfortable" to relax control sizing. */
+	--control-h:    2rem;      /* 32px */
+	--control-h-sm: 1.75rem;   /* 28px */
+	--control-px:   0.625rem;
+	--row-h:        1.75rem;
+	--density-gap:  0.5rem;
+
+	/* Modular type scale (~1.2) — the vocabulary; adopt via tokens.ts / .reading */
+	--fs-2xs: 0.6875rem;
+	--fs-xs:  0.75rem;
+	--fs-sm:  0.8125rem;
+	--fs-base:0.9375rem;
+	--fs-md:  1.0625rem;
+	--fs-lg:  1.1875rem;
+	--fs-xl:  1.4375rem;
+	--fs-2xl: 1.8125rem;
+	--fs-3xl: 2.3125rem;
+	--lh-tight:  1.2;
+	--lh-snug:   1.4;
+	--lh-normal: 1.6;
+
+	/* Reading rhythm (long-form book / note content) */
+	--reading-measure: 68ch;
+	--reading-leading: 1.7;
+
+	/* Elevation — flatter for pro-tool restraint */
+	--shadow-xs:  0 1px 2px oklch(0 0 0 / 0.04);
+	--shadow-sm:  0 1px 2px oklch(0 0 0 / 0.06), 0 1px 1px oklch(0 0 0 / 0.04);
+	--shadow-md:  0 2px 6px oklch(0 0 0 / 0.06), 0 4px 12px oklch(0 0 0 / 0.04);
+	--shadow-lg:  0 4px 12px oklch(0 0 0 / 0.07), 0 8px 24px oklch(0 0 0 / 0.05);
+	--shadow-xl:  0 8px 24px oklch(0 0 0 / 0.08), 0 16px 48px oklch(0 0 0 / 0.06);
+
+	--card-shadow:       var(--shadow-xs);
+	--card-shadow-hover: var(--shadow-sm);
+
+	/* Easing */
+	--ease-out:    cubic-bezier(0.0, 0.0, 0.2, 1.0);
+	--ease-in-out: cubic-bezier(0.4, 0.0, 0.2, 1.0);
+	--ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1.0);
+
+	/* Duration — fast, pro-tool */
+	--duration-fast: 90ms;
+	--duration-base: 150ms;
+	--duration-slow: 220ms;
+
+	/* Fonts — ONE face (Inter) for UI + display; mono for code; reading reserved */
+	--font-sans:    'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+	--font-display: var(--font-sans);
+	--font-mono:    'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Menlo', monospace;
+	--font-reading: var(--font-sans); /* swap to a serif (e.g. 'Newsreader') for book prose */
+}
+
+.dark {
+	--background:     oklch(0.155 0.004 265);
+	--foreground:     oklch(0.95 0.004 265);
+
+	--card:           oklch(0.185 0.005 265);
+	--card-foreground:oklch(0.95 0.004 265);
+
+	--popover:        oklch(0.205 0.006 265);
+	--popover-foreground: oklch(0.95 0.004 265);
+
+	--primary:        oklch(0.64 0.19 264);
+	--primary-foreground: oklch(0.14 0.01 264);
+
+	--secondary:      oklch(0.235 0.006 265);
+	--secondary-foreground: oklch(0.9 0.004 265);
+
+	--muted:          oklch(0.225 0.005 265);
+	--muted-foreground: oklch(0.64 0.01 265);
+
+	--accent:         oklch(0.255 0.008 265);
+	--accent-foreground: oklch(0.92 0.004 265);
+
+	--destructive:    oklch(0.64 0.2 25);
+	--destructive-foreground: oklch(0.99 0 0);
+
+	--success:        oklch(0.66 0.15 155);
+	--success-foreground: oklch(0.14 0.02 155);
+
+	--warning:        oklch(0.78 0.15 80);
+	--warning-foreground: oklch(0.18 0.05 80);
+
+	--info:           oklch(0.66 0.15 250);
+	--info-foreground:oklch(0.14 0.02 250);
+
+	--border:         oklch(1 0 0 / 0.09);
+	--input:          oklch(1 0 0 / 0.12);
+	--ring:           oklch(0.64 0.19 264);
+
+	--chart-1: oklch(0.64 0.19 264);
+	--chart-2: oklch(0.70 0.13 264);
+	--chart-3: oklch(0.76 0.07 264);
+	--chart-4: oklch(0.66 0.15 155);
+	--chart-5: oklch(0.78 0.15 80);
+
+	--sidebar:         oklch(0.135 0.004 265);
+	--sidebar-foreground: oklch(0.78 0.008 265);
+	--sidebar-primary: oklch(0.64 0.19 264);
+	--sidebar-primary-foreground: oklch(0.99 0 0);
+	--sidebar-accent:  oklch(0.235 0.008 265);
+	--sidebar-accent-foreground: oklch(0.92 0.006 265);
+	--sidebar-border:  oklch(1 0 0 / 0.08);
+	--sidebar-ring:    oklch(0.64 0.19 264);
+
+	--shadow-xs:  0 1px 2px oklch(0 0 0 / 0.25);
+	--shadow-sm:  0 1px 2px oklch(0 0 0 / 0.3), 0 1px 1px oklch(0 0 0 / 0.2);
+	--shadow-md:  0 2px 6px oklch(0 0 0 / 0.3), 0 4px 12px oklch(0 0 0 / 0.2);
+	--shadow-lg:  0 4px 12px oklch(0 0 0 / 0.3), 0 8px 24px oklch(0 0 0 / 0.2);
+	--shadow-xl:  0 8px 24px oklch(0 0 0 / 0.35), 0 16px 48px oklch(0 0 0 / 0.25);
+	--card-shadow:       var(--shadow-xs);
+	--card-shadow-hover: var(--shadow-sm);
+}
+
+/* ─── Density: comfortable override (shell sets data-density) ─────── */
+[data-density="comfortable"] {
+	--control-h:    2.25rem;
+	--control-h-sm: 2rem;
+	--control-px:   0.875rem;
+	--row-h:        2.25rem;
+	--density-gap:  0.75rem;
+}
+
+/* ─── Per-subject accent seam ────────────────────────────────────────
+   The monochrome base never changes — only the single accent + ring.
+   Apply data-accent="…" on the shell, scoped per workspace/subject. */
+[data-accent="violet"]  { --primary: oklch(0.52 0.235 290); --ring: oklch(0.52 0.235 290); }
+[data-accent="emerald"] { --primary: oklch(0.55 0.14 162);  --ring: oklch(0.55 0.14 162); }
+[data-accent="amber"]   { --primary: oklch(0.70 0.16 70);   --ring: oklch(0.70 0.16 70); }
+[data-accent="rose"]    { --primary: oklch(0.58 0.21 12);   --ring: oklch(0.58 0.21 12); }
+.dark [data-accent="violet"]  { --primary: oklch(0.66 0.22 290); --ring: oklch(0.66 0.22 290); }
+.dark [data-accent="emerald"] { --primary: oklch(0.68 0.15 162); --ring: oklch(0.68 0.15 162); }
+.dark [data-accent="amber"]   { --primary: oklch(0.78 0.16 70);  --ring: oklch(0.78 0.16 70); }
+.dark [data-accent="rose"]    { --primary: oklch(0.68 0.2 12);   --ring: oklch(0.68 0.2 12); }
+
+/* ─── Tailwind theme bridge ─────────────────────────────────────── */
+@theme inline {
+	--radius-sm:  calc(var(--radius) - 3px);
+	--radius-md:  calc(var(--radius) - 1px);
+	--radius-lg:  var(--radius);
+	--radius-xl:  calc(var(--radius) + 4px);
+	--radius-2xl: calc(var(--radius) + 8px);
+
+	--color-background:    var(--background);
+	--color-foreground:    var(--foreground);
+	--color-card:          var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover:       var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary:       var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary:     var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted:         var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent:        var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive:   var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-success:       var(--success);
+	--color-success-foreground: var(--success-foreground);
+	--color-warning:       var(--warning);
+	--color-warning-foreground: var(--warning-foreground);
+	--color-info:          var(--info);
+	--color-info-foreground: var(--info-foreground);
+	--color-border:        var(--border);
+	--color-input:         var(--input);
+	--color-ring:          var(--ring);
+	--color-chart-1:       var(--chart-1);
+	--color-chart-2:       var(--chart-2);
+	--color-chart-3:       var(--chart-3);
+	--color-chart-4:       var(--chart-4);
+	--color-chart-5:       var(--chart-5);
+	--color-sidebar:       var(--sidebar);
+	--color-sidebar-foreground: var(--sidebar-foreground);
+	--color-sidebar-primary: var(--sidebar-primary);
+	--color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+	--color-sidebar-accent: var(--sidebar-accent);
+	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+	--color-sidebar-border: var(--sidebar-border);
+	--color-sidebar-ring:  var(--sidebar-ring);
+
+	--font-family-sans:    var(--font-sans);
+	--font-family-display: var(--font-display);
+	--font-family-mono:    var(--font-mono);
+	--font-family-reading: var(--font-reading);
+
+	--shadow-xs: var(--shadow-xs);
+	--shadow-sm: var(--shadow-sm);
+	--shadow-md: var(--shadow-md);
+	--shadow-lg: var(--shadow-lg);
+	--shadow-xl: var(--shadow-xl);
+}
+
+/* ─── Base layer ────────────────────────────────────────────────── */
+@layer base {
+	*, *::before, *::after {
+		box-sizing: border-box;
+	}
+	* {
+		@apply border-border outline-ring/50;
+	}
+	html {
+		font-family: var(--font-sans);
+		font-size: 16px;
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
+		text-rendering: optimizeLegibility;
+		scroll-behavior: smooth;
+		font-feature-settings: 'cv11', 'ss01', 'rlig' 1, 'calt' 1;
+		tab-size: 2;
+	}
+	body {
+		@apply bg-background text-foreground;
+		margin: 0;
+		line-height: 1.6;
+		font-size: 0.9375rem;
+	}
+	h1, h2, h3, h4 {
+		font-family: var(--font-display);
+		font-weight: 600;
+		line-height: 1.2;
+		letter-spacing: -0.02em;
+	}
+	h1 { font-size: 1.75rem; letter-spacing: -0.03em; font-weight: 700; }
+	h2 { font-size: 1.375rem; letter-spacing: -0.025em; }
+	h3 { font-size: 1.125rem; }
+	h4 { font-size: 1rem; letter-spacing: -0.01em; }
+	p  { line-height: 1.6; }
+	a  { color: var(--primary); text-decoration: none; }
+	a:hover { text-decoration: underline; text-decoration-color: var(--primary); }
+	::selection {
+		background: oklch(from var(--primary) l c h / 0.18);
+		color: var(--foreground);
+	}
+}
+
+/* ─── Focus-visible ─────────────────────────────────────────────── */
+:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+	border-radius: calc(var(--radius) - 1px);
+}
+
+/* ─── Scrollbar — thin & tasteful ──────────────────────────────── */
+::-webkit-scrollbar          { width: 5px; height: 5px; }
+::-webkit-scrollbar-track    { background: transparent; }
+::-webkit-scrollbar-thumb    { background: var(--border); border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: var(--muted-foreground); }
+* { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+
+[data-slot="sidebar-content"] {
+	scrollbar-width: thin;
+	scrollbar-color: transparent transparent;
+}
+[data-slot="sidebar-content"]:hover {
+	scrollbar-color: var(--sidebar-border) transparent;
+}
+[data-slot="sidebar-content"]::-webkit-scrollbar { width: 4px; }
+[data-slot="sidebar-content"]::-webkit-scrollbar-track { background: transparent; }
+[data-slot="sidebar-content"]::-webkit-scrollbar-thumb {
+	background: transparent;
+	border-radius: 9999px;
+}
+[data-slot="sidebar-content"]:hover::-webkit-scrollbar-thumb {
+	background: var(--sidebar-border);
+}
+
+/* ─── Keyframes ─────────────────────────────────────────────────── */
+@keyframes fade-up {
+	from { opacity: 0; transform: translateY(8px); }
+	to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes fade-in {
+	from { opacity: 0; }
+	to   { opacity: 1; }
+}
+@keyframes scale-in {
+	from { opacity: 0; transform: scale(0.98); }
+	to   { opacity: 1; transform: scale(1); }
+}
+@keyframes slide-in-left {
+	from { opacity: 0; transform: translateX(-8px); }
+	to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes shimmer {
+	0%   { background-position: -400% 0; }
+	100% { background-position: 400% 0; }
+}
+@keyframes float {
+	0%, 100% { transform: translateY(0px);  }
+	50%       { transform: translateY(-6px); }
+}
+@keyframes pulse-ring {
+	0%   { box-shadow: 0 0 0 0 oklch(from var(--primary) l c h / 0.4); }
+	70%  { box-shadow: 0 0 0 8px oklch(from var(--primary) l c h / 0); }
+	100% { box-shadow: 0 0 0 0 oklch(from var(--primary) l c h / 0); }
+}
+
+/* ─── Animation utilities ───────────────────────────────────────── */
+.animate-in     { animation: fade-up var(--duration-slow) var(--ease-out) both; }
+.animate-fade   { animation: fade-in var(--duration-base) var(--ease-out) both; }
+.animate-scale  { animation: scale-in var(--duration-base) var(--ease-out) both; }
+.animate-left   { animation: slide-in-left var(--duration-base) var(--ease-out) both; }
+.animate-float  { animation: float 3s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+	.animate-in, .animate-fade, .animate-scale, .animate-left, .animate-float {
+		animation: none;
+	}
+}
+
+/* ─── Typography utilities ──────────────────────────────────────── */
+.tabular-nums { font-variant-numeric: tabular-nums; }
+.font-display  { font-family: var(--font-display); }
+.font-reading  { font-family: var(--font-reading); }
+
+/* Long-form reading rhythm (book / note prose) */
+.reading {
+	font-family: var(--font-reading);
+	max-width: var(--reading-measure);
+	line-height: var(--reading-leading);
+	font-size: var(--fs-md);
+	color: var(--foreground);
+}
+.reading p { margin: 0 0 1em; }
+
+/* ─── Glass morphism ────────────────────────────────────────────── */
+.glass {
+	backdrop-filter: blur(16px) saturate(1.8);
+	-webkit-backdrop-filter: blur(16px) saturate(1.8);
+	background: oklch(from var(--card) l c h / 0.85);
+}
+.glass-heavy {
+	backdrop-filter: blur(24px) saturate(2);
+	-webkit-backdrop-filter: blur(24px) saturate(2);
+	background: oklch(from var(--card) l c h / 0.92);
+}
+
+/* ─── Shell header ──────────────────────────────────────────────── */
+.shell-header {
+	backdrop-filter: blur(12px) saturate(1.6);
+	-webkit-backdrop-filter: blur(12px) saturate(1.6);
+	background: oklch(from var(--background) l c h / 0.88);
+	border-bottom: 1px solid var(--border);
+}
+.dark .shell-header {
+	background: oklch(from var(--background) l c h / 0.90);
+}
+
+/* ─── Sidebar interaction styles ────────────────────────────────── */
+.sidebar-row {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	padding: 0.3125rem 0.5rem;
+	border-radius: var(--radius-sm);
+	transition: background var(--duration-fast) var(--ease-out);
+	cursor: pointer;
+}
+.sidebar-row:hover { background: var(--sidebar-accent); }
+.sidebar-row[data-active="true"] {
+	background: oklch(from var(--primary) l c h / 0.10);
+	box-shadow: inset 2px 0 0 var(--primary);
+	border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+/* ─── Card surfaces ─────────────────────────────────────────────── */
+.card-elevated {
+	background: var(--card);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-xl);
+	box-shadow: var(--card-shadow);
+	transition: box-shadow var(--duration-base) var(--ease-out), transform var(--duration-base) var(--ease-out);
+}
+.card-elevated:hover {
+	box-shadow: var(--card-shadow-hover);
+	transform: translateY(-1px);
+}
+
+/* ─── Gradient mesh — neutralized for pro-tool restraint ────────── */
+.mesh-gradient {
+	background-image:
+		radial-gradient(ellipse 60% 50% at 10% 20%, oklch(0.52 0.205 264 / 0.05) 0%, transparent 60%),
+		radial-gradient(ellipse 50% 60% at 90% 80%, oklch(0.5 0.01 265 / 0.05) 0%, transparent 60%),
+		radial-gradient(ellipse 70% 40% at 50% 50%, oklch(0.5 0.005 265 / 0.03) 0%, transparent 70%);
+}
+.dark .mesh-gradient {
+	background-image:
+		radial-gradient(ellipse 60% 50% at 10% 20%, oklch(0.64 0.19 264 / 0.08) 0%, transparent 60%),
+		radial-gradient(ellipse 50% 60% at 90% 80%, oklch(0.6 0.01 265 / 0.06) 0%, transparent 60%),
+		radial-gradient(ellipse 70% 40% at 50% 50%, oklch(0.6 0.005 265 / 0.04) 0%, transparent 70%);
+}
+
+/* ─── Dot grid pattern ──────────────────────────────────────────── */
+.dot-grid {
+	background-image: radial-gradient(circle, var(--border) 1px, transparent 1px);
+	background-size: 24px 24px;
+}
+
+/* ─── Page skeleton ─────────────────────────────────────────────── */
+.page-container {
+	width: 100%;
+	max-width: 56rem;
+	margin-inline: auto;
+	padding-inline: 1.5rem;
+}
+
+/* ─── Status badges ─────────────────────────────────────────────── */
+.badge-primary { background: oklch(from var(--primary) l c h / 0.10); color: var(--primary); }
+.badge-muted   { background: var(--muted); color: var(--muted-foreground); }
+.badge-success { background: oklch(from var(--success) l c h / 0.10); color: var(--success); }
+.badge-warning { background: oklch(from var(--warning) l c h / 0.12); color: var(--warning-foreground); }
+.badge-error   { background: oklch(from var(--destructive) l c h / 0.10); color: var(--destructive); }
+
+/* ─── Divider with label ────────────────────────────────────────── */
+.divider-label {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	color: var(--muted-foreground);
+	font-size: 0.75rem;
+	font-weight: 500;
+}
+.divider-label::before,
+.divider-label::after {
+	content: '';
+	flex: 1;
+	height: 1px;
+	background: var(--border);
+}
+
+/* ─── Empty state ───────────────────────────────────────────────── */
+.empty-state {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	text-align: center;
+	padding: 4rem 2rem;
+	gap: 1rem;
+}
+.empty-state-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 3.5rem;
+	height: 3.5rem;
+	border-radius: var(--radius-xl);
+	background: var(--muted);
+	border: 1px solid var(--border);
+	color: var(--muted-foreground);
+	margin-bottom: 0.25rem;
+}
+
+/* ─── Shimmer skeleton ──────────────────────────────────────────── */
+.shimmer {
+	background: linear-gradient(90deg, var(--muted) 25%, oklch(from var(--muted) l c h / 0.5) 50%, var(--muted) 75%);
+	background-size: 400% 100%;
+	animation: shimmer 1.8s ease-in-out infinite;
+}
+
+/* ─── Nav pills (book workspace tab bar) ────────────────────────── */
+.nav-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	padding: 0.3125rem 0.75rem;
+	border-radius: var(--radius-full, 9999px);
+	font-size: 0.8125rem;
+	font-weight: 500;
+	color: var(--muted-foreground);
+	background: transparent;
+	border: none;
+	cursor: pointer;
+	transition: background var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+	white-space: nowrap;
+}
+.nav-pill:hover {
+	background: var(--accent);
+	color: var(--accent-foreground);
+}
+.nav-pill[data-active="true"] {
+	background: oklch(from var(--primary) l c h / 0.10);
+	color: var(--primary);
+	font-weight: 600;
+}
+
+/* ─── Code kernel (Shiki dual-theme, token-surfaced) ──────────────── */
+.shiki {
+	margin: 0;
+	padding: 0.75rem 1rem;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	font-family: var(--font-mono);
+	font-size: var(--fs-sm);
+	line-height: 1.6;
+	overflow-x: auto;
+	background: var(--muted) !important;
+	white-space: pre;
+}
+.dark .shiki,
+.dark .shiki span {
+	color: var(--shiki-dark, inherit) !important;
+}
+.dark .shiki {
+	background: var(--card) !important;
+}
