@@ -220,6 +220,9 @@
 			{/if}
 			Export as ZIP
 		</Button>
+		<Button variant="outline" onclick={() => goto(`/tb/manual-cutter/${bookId}`)} class="gap-2">
+			Manual Cutter
+		</Button>
 		<Button variant="outline" onclick={() => goto(`/tb/books/${bookId}/anki-builder`)} class="gap-2">
 			Full export workspace
 		</Button>

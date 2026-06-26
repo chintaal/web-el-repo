@@ -205,8 +205,11 @@
 		<Button variant="outline" size="sm" onclick={() => goto(`/tb/books/${bookId}/auto-cutter`)} class="gap-1.5">
 			<Zap class="h-3.5 w-3.5" />Auto-Cutter
 		</Button>
-		<Button variant="outline" size="sm" onclick={() => goto(`/tb/books/${bookId}/pdf-cutter?page=1`)} class="gap-1.5">
+		<Button variant="outline" size="sm" onclick={() => goto(`/tb/manual-cutter/${bookId}`)} class="gap-1.5">
 			<Scissors class="h-3.5 w-3.5" />Manual Cutter
+		</Button>
+		<Button variant="outline" size="sm" onclick={() => goto(`/tb/books/${bookId}/pdf-cutter?page=1`)} class="gap-1.5">
+			<Scissors class="h-3.5 w-3.5" />PDF Cutter
 		</Button>
 		{#if $workspace.cuts.length > 0}
 			<Button variant="outline" size="sm" onclick={exportAsZip} disabled={isZipExporting} class="gap-1.5 ml-auto">
@@ -224,7 +227,7 @@
 		<Alert.Root>
 			<AlertTriangle class="h-4 w-4" />
 			<Alert.Description>
-				No cuts yet. Use the <button class="text-primary underline" onclick={() => goto(`/tb/books/${bookId}/auto-cutter`)}>Auto-Cutter</button> to generate cuts automatically, or open the <button class="text-primary underline" onclick={() => goto(`/tb/books/${bookId}/pdf-cutter?page=1`)}>PDF Cutter</button> for manual selection.
+				No cuts yet. Use the <button class="text-primary underline" onclick={() => goto(`/tb/books/${bookId}/auto-cutter`)}>Auto-Cutter</button>, the <button class="text-primary underline" onclick={() => goto(`/tb/manual-cutter/${bookId}`)}>Manual Cutter</button> pipeline (cut all → annotate Q/A → export), or the <button class="text-primary underline" onclick={() => goto(`/tb/books/${bookId}/pdf-cutter?page=1`)}>PDF Cutter</button> for precise section selection.
 			</Alert.Description>
 		</Alert.Root>
 	{/if}

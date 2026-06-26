@@ -19,7 +19,7 @@ import { apiClient } from '$lib/api/client';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-export type OriginModule = 'manual' | 'auto-cutter' | 'cv-advanced' | 'ankify' | 'pdf-cutter';
+export type OriginModule = 'manual' | 'auto-cutter' | 'cv-advanced' | 'ankify' | 'pdf-cutter' | 'manual-cutter';
 
 export interface CutStoreState {
 	/** Currently loaded book ID. Null when no book is active. */

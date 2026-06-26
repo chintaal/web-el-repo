@@ -53,9 +53,9 @@
 		{
 			id: 'manual-cut',
 			label: 'Manual Cut',
-			desc: 'PDF cutter',
+			desc: 'Cut & annotate',
 			icon: Scissors,
-			href: (id) => `/tb/books/${id}/pdf-cutter`,
+			href: (id) => `/tb/manual-cutter/${id}`,
 			pipelineStep: 'cuts'
 		},
 		{

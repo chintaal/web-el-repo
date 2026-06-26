@@ -84,16 +84,34 @@
 		</Card.Content>
 	</Card.Root>
 
-	<!-- Alternative: manual cutter -->
+	<!-- Manual cutter pipeline -->
+	<Card.Root class="rounded-xl border-primary/20 bg-primary/[0.02]">
+		<Card.Content class="flex items-center gap-5 py-5 px-6">
+			<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+				<Scissors class="h-5 w-5 text-primary" />
+			</div>
+			<div class="flex-1">
+				<h3 class="text-sm font-medium">Manual Cutter Pipeline</h3>
+				<p class="mt-0.5 text-xs text-muted-foreground">
+					Cut all pages, annotate Q/A regions with shape tools, organize sub-decks, and export.
+				</p>
+			</div>
+			<Button variant="default" size="sm" onclick={() => goto(`/tb/manual-cutter/${bookId}`)} class="shrink-0 gap-1.5">
+				Open Manual Cutter
+			</Button>
+		</Card.Content>
+	</Card.Root>
+
+	<!-- Alternative: PDF cutter -->
 	<Card.Root class="rounded-xl">
 		<Card.Content class="flex items-center gap-5 py-5 px-6">
 			<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted">
 				<Scissors class="h-5 w-5 text-muted-foreground" />
 			</div>
 			<div class="flex-1">
-				<h3 class="text-sm font-medium">Manual PDF Cutter</h3>
+				<h3 class="text-sm font-medium">PDF Cutter</h3>
 				<p class="mt-0.5 text-xs text-muted-foreground">
-					Draw cut regions directly on PDF pages for precise control.
+					Draw horizontal cut regions directly on PDF pages for precise control.
 				</p>
 			</div>
 			<Button variant="outline" size="sm" onclick={() => goto(`/tb/books/${bookId}/pdf-cutter?page=1`)} class="shrink-0 gap-1.5">

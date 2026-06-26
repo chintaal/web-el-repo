@@ -64,6 +64,7 @@
 	let currentPath = $derived($page.url.pathname);
 	let activeStep = $derived.by((): WorkspaceStepId => {
 		if (currentPath.includes('/chapter-splitter')) return 'structure';
+		if (currentPath.includes('/manual-cutter')) return 'manual-cut';
 		if (currentPath.includes('/pdf-cutter')) return 'manual-cut';
 		if (currentPath.includes('/auto-cutter')) return 'auto-cut';
 		if (currentPath.includes('/anki-builder') || currentPath.includes('/ankify')) return 'ankify';
@@ -158,6 +159,9 @@
 			<!-- Secondary utilities -->
 			<nav class="flex flex-wrap items-center gap-1 border-t border-border/50 px-5 py-1.5">
 				<span class="mr-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground/60">Tools</span>
+				<button class="nav-pill text-xs" onclick={() => goto(`/tb/manual-cutter/${bookId}`)}>
+					<Scissors class="h-3 w-3" />Manual Cutter
+				</button>
 				<button class="nav-pill text-xs" onclick={() => goto(`/tb/books/${bookId}/pdf-cutter`)}>
 					<Scissors class="h-3 w-3" />PDF Cutter
 				</button>
