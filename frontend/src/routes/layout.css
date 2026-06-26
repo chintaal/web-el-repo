@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,300..700;1,14..32,300..500&display=swap');
 @import "tailwindcss";
 @import "tw-animate-css";
 @plugin '@tailwindcss/forms';
@@ -73,6 +72,9 @@
 	--sidebar-width:      256px;
 	--sidebar-collapsed:  48px;
 	--header-height:      48px;
+	--inspector-width:    320px;
+	--inspector-min:      280px;
+	--inspector-max:      480px;
 
 	/* Density — compact is the pro-tool default; shell may set
 	   data-density="comfortable" to relax control sizing. */
@@ -100,25 +102,56 @@
 	--reading-measure: 68ch;
 	--reading-leading: 1.7;
 
-	/* Elevation — flatter for pro-tool restraint */
+	/* Elevation — 4-level system (flat → raised → floating → modal).
+	   Depth via shadow + backdrop-blur, not borders. Consumed by lib/design/tokens.ts */
 	--shadow-xs:  0 1px 2px oklch(0 0 0 / 0.04);
 	--shadow-sm:  0 1px 2px oklch(0 0 0 / 0.06), 0 1px 1px oklch(0 0 0 / 0.04);
 	--shadow-md:  0 2px 6px oklch(0 0 0 / 0.06), 0 4px 12px oklch(0 0 0 / 0.04);
 	--shadow-lg:  0 4px 12px oklch(0 0 0 / 0.07), 0 8px 24px oklch(0 0 0 / 0.05);
 	--shadow-xl:  0 8px 24px oklch(0 0 0 / 0.08), 0 16px 48px oklch(0 0 0 / 0.06);
 
-	--card-shadow:       var(--shadow-xs);
-	--card-shadow-hover: var(--shadow-sm);
+	--elevation-flat-shadow:    none;
+	--elevation-flat-blur:       0px;
+	--elevation-flat-bg:         var(--background);
 
-	/* Easing */
-	--ease-out:    cubic-bezier(0.0, 0.0, 0.2, 1.0);
-	--ease-in-out: cubic-bezier(0.4, 0.0, 0.2, 1.0);
-	--ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1.0);
+	--elevation-raised-shadow:   var(--shadow-xs);
+	--elevation-raised-blur:     8px;
+	--elevation-raised-bg:       oklch(from var(--card) l c h / 0.78);
 
-	/* Duration — fast, pro-tool */
-	--duration-fast: 90ms;
-	--duration-base: 150ms;
-	--duration-slow: 220ms;
+	--elevation-floating-shadow: var(--shadow-md);
+	--elevation-floating-blur:   16px;
+	--elevation-floating-bg:     oklch(from var(--card) l c h / 0.88);
+
+	--elevation-modal-shadow:    var(--shadow-xl);
+	--elevation-modal-blur:      24px;
+	--elevation-modal-bg:        oklch(from var(--popover) l c h / 0.94);
+
+	/* Legacy aliases — prefer --elevation-* in new code */
+	--card-shadow:       var(--elevation-raised-shadow);
+	--card-shadow-hover: var(--elevation-floating-shadow);
+
+	/* Motion vocabulary — one physics set reused everywhere (lib/design/effects.ts) */
+	--motion-ease-out:     cubic-bezier(0.0, 0.0, 0.2, 1.0);
+	--motion-ease-in-out:  cubic-bezier(0.4, 0.0, 0.2, 1.0);
+	--motion-ease-spring:  cubic-bezier(0.34, 1.4, 0.64, 1.0);
+	--motion-duration-fast:   90ms;
+	--motion-duration-normal: 150ms;
+	--motion-duration-slow:   220ms;
+
+	/* Legacy aliases */
+	--ease-out:    var(--motion-ease-out);
+	--ease-in-out: var(--motion-ease-in-out);
+	--ease-spring: var(--motion-ease-spring);
+	--duration-fast: var(--motion-duration-fast);
+	--duration-base: var(--motion-duration-normal);
+	--duration-slow: var(--motion-duration-slow);
+
+	/* Zone canvases — intentional unity: whisper tints, not competing hues */
+	--zone-default-bg:   var(--background);
+	--zone-workspace-bg: oklch(0.988 0.003 265);
+	--zone-analytics-bg: oklch(0.986 0.002 265);
+	--zone-ai-bg:        linear-gradient(160deg, var(--background) 0%, oklch(0.978 0.004 264) 100%);
+	--zone-review-bg:    var(--card);
 
 	/* Fonts — ONE face (Inter) for UI + display; mono for code; reading reserved */
 	--font-sans:    'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
@@ -144,7 +177,7 @@
 	--secondary-foreground: oklch(0.9 0.004 265);
 
 	--muted:          oklch(0.225 0.005 265);
-	--muted-foreground: oklch(0.64 0.01 265);
+	--muted-foreground: oklch(0.68 0.012 265);
 
 	--accent:         oklch(0.255 0.008 265);
 	--accent-foreground: oklch(0.92 0.004 265);
@@ -185,8 +218,31 @@
 	--shadow-md:  0 2px 6px oklch(0 0 0 / 0.3), 0 4px 12px oklch(0 0 0 / 0.2);
 	--shadow-lg:  0 4px 12px oklch(0 0 0 / 0.3), 0 8px 24px oklch(0 0 0 / 0.2);
 	--shadow-xl:  0 8px 24px oklch(0 0 0 / 0.35), 0 16px 48px oklch(0 0 0 / 0.25);
-	--card-shadow:       var(--shadow-xs);
-	--card-shadow-hover: var(--shadow-sm);
+
+	--elevation-flat-shadow:    none;
+	--elevation-flat-blur:       0px;
+	--elevation-flat-bg:         var(--background);
+
+	--elevation-raised-shadow:   var(--shadow-xs);
+	--elevation-raised-blur:     10px;
+	--elevation-raised-bg:       oklch(from var(--card) l c h / 0.72);
+
+	--elevation-floating-shadow: var(--shadow-md);
+	--elevation-floating-blur:   18px;
+	--elevation-floating-bg:     oklch(from var(--card) l c h / 0.82);
+
+	--elevation-modal-shadow:    var(--shadow-xl);
+	--elevation-modal-blur:      28px;
+	--elevation-modal-bg:        oklch(from var(--popover) l c h / 0.92);
+
+	--card-shadow:       var(--elevation-raised-shadow);
+	--card-shadow-hover: var(--elevation-floating-shadow);
+
+	--zone-default-bg:   var(--background);
+	--zone-workspace-bg: oklch(0.158 0.005 265);
+	--zone-analytics-bg: oklch(0.152 0.004 265);
+	--zone-ai-bg:        linear-gradient(160deg, var(--background) 0%, oklch(0.168 0.006 264) 100%);
+	--zone-review-bg:    var(--card);
 }
 
 /* ─── Density: comfortable override (shell sets data-density) ─────── */
@@ -267,6 +323,10 @@
 	--shadow-md: var(--shadow-md);
 	--shadow-lg: var(--shadow-lg);
 	--shadow-xl: var(--shadow-xl);
+
+	--ease-out: var(--motion-ease-out);
+	--ease-in-out: var(--motion-ease-in-out);
+	--ease-spring: var(--motion-ease-spring);
 }
 
 /* ─── Base layer ────────────────────────────────────────────────── */
@@ -312,11 +372,38 @@
 	}
 }
 
-/* ─── Focus-visible ─────────────────────────────────────────────── */
+/* ─── Focus-visible & skip link ─────────────────────────────────── */
+:focus:not(:focus-visible) {
+	outline: none;
+}
+
 :focus-visible {
 	outline: 2px solid var(--ring);
 	outline-offset: 2px;
 	border-radius: calc(var(--radius) - 1px);
+}
+
+.dark :focus-visible {
+	outline-color: var(--ring);
+	outline-offset: 2px;
+}
+
+.skip-link {
+	position: absolute;
+	left: 0.75rem;
+	top: 0.75rem;
+	z-index: 100;
+	padding: 0.5rem 0.875rem;
+	border-radius: var(--radius-md);
+	background: var(--primary);
+	color: var(--primary-foreground);
+	font-size: var(--fs-sm);
+	font-weight: 500;
+	transform: translateY(-120%);
+	transition: transform var(--duration-fast) var(--ease-out);
+}
+.skip-link:focus-visible {
+	transform: translateY(0);
 }
 
 /* ─── Scrollbar — thin & tasteful ──────────────────────────────── */
@@ -360,6 +447,10 @@
 	from { opacity: 0; transform: translateX(-8px); }
 	to   { opacity: 1; transform: translateX(0); }
 }
+@keyframes slide-in-right {
+	from { opacity: 0; transform: translateX(12px); }
+	to   { opacity: 1; transform: translateX(0); }
+}
 @keyframes shimmer {
 	0%   { background-position: -400% 0; }
 	100% { background-position: 400% 0; }
@@ -379,18 +470,120 @@
 .animate-fade   { animation: fade-in var(--duration-base) var(--ease-out) both; }
 .animate-scale  { animation: scale-in var(--duration-base) var(--ease-out) both; }
 .animate-left   { animation: slide-in-left var(--duration-base) var(--ease-out) both; }
+.animate-right  { animation: slide-in-right var(--duration-base) var(--ease-out) both; }
 .animate-float  { animation: float 3s ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
-	.animate-in, .animate-fade, .animate-scale, .animate-left, .animate-float {
+	:root {
+		--elevation-raised-blur: 0px;
+		--elevation-floating-blur: 0px;
+		--elevation-modal-blur: 0px;
+	}
+
+	.animate-in, .animate-fade, .animate-scale, .animate-left, .animate-right, .animate-float {
 		animation: none;
 	}
+
+	/* tw-animate-css entrance/exit on layered UI (dialogs, sheets, command palette) */
+	[data-slot="dialog-overlay"],
+	[data-slot="dialog-content"],
+	[data-slot="alert-dialog-overlay"],
+	[data-slot="alert-dialog-content"],
+	[data-slot="sheet-overlay"],
+	[data-slot="sheet-content"] {
+		animation: none !important;
+	}
+
+	/* Heavy entrance utilities from tw-animate-css */
+	:where(
+		[class*="fade-in"],
+		[class*="fade-out"],
+		[class*="zoom-in"],
+		[class*="zoom-out"],
+		[class*="slide-in-from"]
+	) {
+		animation: none !important;
+	}
+
+	/* Backdrop blur — costly compositor work; drop when motion is reduced */
+	[class*="backdrop-blur"],
+	.elevation-raised,
+	.elevation-floating,
+	.elevation-modal {
+		backdrop-filter: none !important;
+		-webkit-backdrop-filter: none !important;
+	}
+}
+
+/* ─── Motion utilities (prefer over transition-all) ─────────────── */
+@utility transition-motion {
+	transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;
+	transition-duration: var(--motion-duration-normal);
+	transition-timing-function: var(--motion-ease-out);
+}
+@utility transition-motion-fast {
+	transition-property: color, background-color, border-color, opacity, box-shadow, transform, filter, backdrop-filter;
+	transition-duration: var(--motion-duration-fast);
+	transition-timing-function: var(--motion-ease-out);
+}
+@utility transition-motion-slow {
+	transition-property: color, background-color, border-color, opacity, box-shadow, transform, filter, backdrop-filter;
+	transition-duration: var(--motion-duration-slow);
+	transition-timing-function: var(--motion-ease-spring);
+}
+
+/* ─── Elevation surface utilities ───────────────────────────────── */
+@utility elevation-flat {
+	box-shadow: var(--elevation-flat-shadow);
+	background: var(--elevation-flat-bg);
+}
+@utility elevation-raised {
+	box-shadow: var(--elevation-raised-shadow);
+	background: var(--elevation-raised-bg);
+	backdrop-filter: blur(var(--elevation-raised-blur));
+	-webkit-backdrop-filter: blur(var(--elevation-raised-blur));
+}
+@utility elevation-floating {
+	box-shadow: var(--elevation-floating-shadow);
+	background: var(--elevation-floating-bg);
+	backdrop-filter: blur(var(--elevation-floating-blur));
+	-webkit-backdrop-filter: blur(var(--elevation-floating-blur));
+}
+@utility elevation-modal {
+	box-shadow: var(--elevation-modal-shadow);
+	background: var(--elevation-modal-bg);
+	backdrop-filter: blur(var(--elevation-modal-blur));
+	-webkit-backdrop-filter: blur(var(--elevation-modal-blur));
 }
 
 /* ─── Typography utilities ──────────────────────────────────────── */
 .tabular-nums { font-variant-numeric: tabular-nums; }
 .font-display  { font-family: var(--font-display); }
 .font-reading  { font-family: var(--font-reading); }
+
+.type-display {
+	font-family: var(--font-display);
+	font-size: var(--fs-3xl);
+	font-weight: 700;
+	line-height: var(--lh-tight);
+	letter-spacing: -0.03em;
+}
+.type-heading {
+	font-family: var(--font-display);
+	font-size: var(--fs-xl);
+	font-weight: 600;
+	line-height: var(--lh-tight);
+	letter-spacing: -0.02em;
+}
+.type-body {
+	font-size: var(--fs-base);
+	line-height: var(--lh-normal);
+}
+.type-caption {
+	font-size: var(--fs-xs);
+	line-height: var(--lh-snug);
+	color: var(--muted-foreground);
+}
 
 /* Long-form reading rhythm (book / note prose) */
 .reading {
@@ -444,14 +637,16 @@
 
 /* ─── Card surfaces ─────────────────────────────────────────────── */
 .card-elevated {
-	background: var(--card);
-	border: 1px solid var(--border);
+	background: var(--elevation-raised-bg);
 	border-radius: var(--radius-xl);
-	box-shadow: var(--card-shadow);
-	transition: box-shadow var(--duration-base) var(--ease-out), transform var(--duration-base) var(--ease-out);
+	box-shadow: var(--elevation-raised-shadow);
+	backdrop-filter: blur(var(--elevation-raised-blur));
+	-webkit-backdrop-filter: blur(var(--elevation-raised-blur));
+	transition: box-shadow var(--motion-duration-normal) var(--motion-ease-out),
+		transform var(--motion-duration-normal) var(--motion-ease-out);
 }
 .card-elevated:hover {
-	box-shadow: var(--card-shadow-hover);
+	box-shadow: var(--elevation-floating-shadow);
 	transform: translateY(-1px);
 }
 
@@ -561,6 +756,10 @@
 	background: oklch(from var(--primary) l c h / 0.10);
 	color: var(--primary);
 	font-weight: 600;
+}
+.nav-pill:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
 }
 
 /* ─── Code kernel (Shiki dual-theme, token-surfaced) ──────────────── */

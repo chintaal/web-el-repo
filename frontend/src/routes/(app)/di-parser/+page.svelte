@@ -12,6 +12,16 @@
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import FileText from '@lucide/svelte/icons/file-text';
 	import Download from '@lucide/svelte/icons/download';
+	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
+	import {
+		Empty,
+		EmptyHeader,
+		EmptyMedia,
+		EmptyTitle,
+		EmptyDescription
+	} from '$lib/components/ui/empty/index.js';
+	import { a11y } from '$lib/design/motion';
+	import { cn } from '$lib/utils.js';
 
 	let file = $state<File | null>(null);
 	let dragActive = $state(false);
@@ -244,7 +254,18 @@
 	{/if}
 
 	<!-- Results -->
-	{#if result}
+	{#if isParsing}
+		<Card.Root aria-busy="true" aria-label="Parsing document">
+			<Card.Header class="pb-3">
+				<Skeleton class="h-5 w-40" />
+			</Card.Header>
+			<Card.Content class="space-y-3">
+				<Skeleton class="h-24 w-full rounded-lg" />
+				<Skeleton class="h-48 w-full rounded-lg" />
+				<Skeleton class="h-32 w-full rounded-lg" />
+			</Card.Content>
+		</Card.Root>
+	{:else if result}
 		{#if !result.strict_mode_ok}
 			<Alert.Root variant="destructive">
 				<AlertTriangle class="h-4 w-4" />
@@ -440,8 +461,16 @@
 							</div>
 						</Card.Content>
 					{:else}
-						<Card.Content class="py-8 text-center text-sm text-muted-foreground">
-							No heading structure detected.
+						<Card.Content class="p-0">
+							<Empty class="py-10">
+								<EmptyHeader>
+									<EmptyMedia variant="icon">
+										<FileText class="h-5 w-5" />
+									</EmptyMedia>
+									<EmptyTitle>No heading structure detected</EmptyTitle>
+									<EmptyDescription>This PDF may not contain recognizable headings.</EmptyDescription>
+								</EmptyHeader>
+							</Empty>
 						</Card.Content>
 					{/if}
 				</Card.Root>
@@ -464,14 +493,28 @@
 								<!-- View toggle -->
 								<div class="flex rounded-md border text-xs font-medium overflow-hidden">
 									<button
-										class="px-3 py-1.5 transition-colors {view === 'tree' ? 'bg-primary text-primary-foreground' : 'hover:bg-muted/50'}"
-										onclick={() => { engineView = { ...engineView, [engine]: 'tree' }; }}
+										type="button"
+										class={cn(
+											'px-3 py-1.5 transition-colors',
+											view === 'tree' ? 'bg-primary text-primary-foreground' : 'hover:bg-muted/50',
+											a11y.focusRing
+										)}
+										onclick={() => {
+											engineView = { ...engineView, [engine]: 'tree' };
+										}}
 									>
 										Topic tree
 									</button>
 									<button
-										class="px-3 py-1.5 transition-colors border-l {view === 'raw' ? 'bg-primary text-primary-foreground' : 'hover:bg-muted/50'}"
-										onclick={() => { engineView = { ...engineView, [engine]: 'raw' }; }}
+										type="button"
+										class={cn(
+											'px-3 py-1.5 transition-colors border-l',
+											view === 'raw' ? 'bg-primary text-primary-foreground' : 'hover:bg-muted/50',
+											a11y.focusRing
+										)}
+										onclick={() => {
+											engineView = { ...engineView, [engine]: 'raw' };
+										}}
 									>
 										Raw blocks
 									</button>
@@ -489,8 +532,12 @@
 									</div>
 								</Card.Content>
 							{:else}
-								<Card.Content class="py-8 text-center text-sm text-muted-foreground">
-									{engine} produced no headings.
+								<Card.Content class="p-0">
+									<Empty class="py-10">
+										<EmptyHeader>
+											<EmptyTitle>{engine} produced no headings</EmptyTitle>
+										</EmptyHeader>
+									</Empty>
 								</Card.Content>
 							{/if}
 						{:else}
@@ -514,8 +561,12 @@
 									</div>
 								</Card.Content>
 							{:else}
-								<Card.Content class="py-8 text-center text-sm text-muted-foreground">
-									{engine} produced no raw blocks.
+								<Card.Content class="p-0">
+									<Empty class="py-10">
+										<EmptyHeader>
+											<EmptyTitle>{engine} produced no raw blocks</EmptyTitle>
+										</EmptyHeader>
+									</Empty>
 								</Card.Content>
 							{/if}
 						{/if}
@@ -546,8 +597,13 @@
 							</div>
 						</Card.Content>
 					{:else}
-						<Card.Content class="py-8 text-center text-sm text-muted-foreground">
-							No chapter cuts detected.
+						<Card.Content class="p-0">
+							<Empty class="py-10">
+								<EmptyHeader>
+									<EmptyTitle>No chapter cuts detected</EmptyTitle>
+									<EmptyDescription>Try a document with clearer section headings.</EmptyDescription>
+								</EmptyHeader>
+							</Empty>
 						</Card.Content>
 					{/if}
 				</Card.Root>
@@ -564,9 +620,20 @@
 
 	<div>
 		<button
-			class="flex w-full items-start gap-2 px-4 py-2.5 text-left transition-colors hover:bg-muted/40 {depth === 0 ? 'bg-muted/20' : ''}"
+			type="button"
+			class={cn(
+				'flex w-full items-start gap-2 px-4 py-2.5 text-left transition-colors hover:bg-muted/40',
+				depth === 0 ? 'bg-muted/20' : '',
+				a11y.focusRing
+			)}
 			style="padding-left: {16 + indent}px"
 			onclick={() => hasChildren && toggleKey(tab, node.id)}
+			onkeydown={(e) => {
+				if ((e.key === 'Enter' || e.key === ' ') && hasChildren) {
+					e.preventDefault();
+					toggleKey(tab, node.id);
+				}
+			}}
 			aria-expanded={hasChildren ? !isCollapsed : undefined}
 		>
 			<span class="mt-0.5 flex-shrink-0 w-4 h-4 text-muted-foreground">

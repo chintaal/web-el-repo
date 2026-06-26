@@ -6,8 +6,10 @@
 	import TreeSidebar from '$lib/components/TreeSidebar.svelte';
 	import Inspector from '$lib/layout/Inspector.svelte';
 	import CommandPalette from '$lib/command/CommandPalette.svelte';
+	import { shell } from '$lib/styles/layout';
+	import { cn } from '$lib/utils.js';
 
-	let { children } = $props();
+	let { children, data } = $props();
 
 	// Auto-collapse the global sidebar once when entering the book workspace
 	// (which has its own BookChapterSidebar) so there aren't two sidebars
@@ -40,6 +42,7 @@
 		if (pathname.startsWith('/timetunes')) return 'Cogito TimeTunes';
 		if (pathname.startsWith('/habitforge')) return 'Cogito HabitForge';
 		if (pathname.startsWith('/insightbridge')) return 'Cogito InsightBridge';
+		if (pathname.startsWith('/zetta')) return 'Cogito Zetta';
 		if (pathname.startsWith('/cogitohub')) return 'Cogito Hub';
 		return 'Cogito';
 	}
@@ -49,10 +52,11 @@
 
 <div class="contents">
 	<Sidebar.Provider bind:open={sidebarOpen}>
-		<TreeSidebar />
+		<TreeSidebar areas={data.areas} />
 		<Sidebar.Inset>
+			<a href="#main-content" class="skip-link">Skip to content</a>
 			<div class="flex min-h-svh flex-1 overflow-hidden">
-				<main class="flex flex-1 flex-col overflow-y-auto animate-in">
+				<main id="main-content" tabindex="-1" class={cn(shell.main, shell.content)}>
 					{@render children()}
 				</main>
 				<Inspector />

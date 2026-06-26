@@ -1,8 +1,16 @@
 <script>
-  import { onMount } from 'svelte';
   import { fade, slide, scale } from 'svelte/transition';
   import { generateCoachContent, ContentFormats } from '$lib/cogito/services/coachpilot';
   import CoachpilotLogo from '$lib/cogito/components/logos/coachpilotLogo.svelte';
+  import { Skeleton } from '$lib/components/ui/skeleton/index.js';
+  import {
+    Empty,
+    EmptyHeader,
+    EmptyMedia,
+    EmptyTitle,
+    EmptyDescription
+  } from '$lib/components/ui/empty/index.js';
+  import { Alert, AlertTitle, AlertDescription } from '$lib/components/ui/alert/index.js';
   import ClipboardList from '@lucide/svelte/icons/clipboard-list';
   import CheckSquare from '@lucide/svelte/icons/check-square';
   import LayoutGrid from '@lucide/svelte/icons/layout-grid';
@@ -26,6 +34,8 @@
   import Timer from '@lucide/svelte/icons/timer';
   import CheckCheck from '@lucide/svelte/icons/check-check';
   import Quote from '@lucide/svelte/icons/quote';
+  import SessionTimeline from '$lib/cogito/components/coachpilot/SessionTimeline.svelte';
+  import ActionPlanView from '$lib/cogito/components/coachpilot/ActionPlanView.svelte';
   
   // State variables
   let query = '';
@@ -574,19 +584,30 @@
         
         <!-- Error State -->
         {#if error}
-          <div class="bg-red-50 border-l-4 border-red-500 text-red-800 p-5 rounded-xl shadow-lg" role="alert" transition:fade>
-            <div class="flex items-center gap-2 mb-2">
-              <AlertCircle class="w-5 h-5" />
-              <p class="font-bold">Error</p>
-            </div>
-            <p>{error}</p>
-          </div>
+          <Alert variant="destructive" transition:fade>
+            <AlertCircle />
+            <AlertTitle>Error</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         {/if}
       </div>
       
       <!-- Premium Content Area -->
       <div class="lg:col-span-3">
-        {#if result}
+        {#if loading}
+          <div class="rounded-3xl border border-white/20 bg-white/80 p-8 shadow-xl backdrop-blur-xl" aria-busy="true">
+            <div class="mb-6 space-y-3">
+              <Skeleton class="h-8 w-48" />
+              <Skeleton class="h-20 w-full rounded-xl" />
+            </div>
+            <div class="space-y-4">
+              {#each Array(4) as _, i (i)}
+                <Skeleton class="h-24 w-full rounded-xl" />
+              {/each}
+            </div>
+            <p class="mt-6 text-center text-sm text-slate-600">{loadingStage} · {processingTime}s</p>
+          </div>
+        {:else if result}
           <div class="bg-white/80 backdrop-blur-xl rounded-3xl shadow-xl border border-white/20 overflow-hidden" transition:scale={{ duration: 300 }}>
             <!-- Premium Tabs -->
             <div class="flex border-b border-slate-200 bg-slate-50/50">
@@ -644,215 +665,12 @@
                   {#each result.sections as section}
                     <!-- Format-specific renderers with premium styling -->
                     {#if section.format === ContentFormats.ACTION_PLAN}
-                      <div class="space-y-6">
-                        <div class="bg-gradient-to-r from-blue-500 to-indigo-600 text-white p-6 rounded-xl shadow-lg">
-                          <p class="font-bold text-xl mb-2">Goal</p>
-                          <p class="text-lg leading-relaxed">{section.content.goal}</p>
-                          {#if section.content.overview}
-                            <div class="mt-4 pt-4 border-t border-white/30">
-                              <p class="text-sm font-semibold mb-2">Overview</p>
-                              <p class="text-base leading-relaxed opacity-95">{section.content.overview}</p>
-                            </div>
-                          {/if}
-                          {#if section.content.timeline}
-                            <div class="mt-4 flex items-center gap-2">
-                              <Clock class="w-5 h-5" />
-                              <span class="font-semibold">Timeline: {section.content.timeline}</span>
-                            </div>
-                          {/if}
-                        </div>
-                        {#if section.content.milestones && section.content.milestones.length > 0}
-                          <div class="bg-gradient-to-r from-amber-50 to-orange-50 p-5 rounded-xl border-2 border-amber-200">
-                            <p class="font-bold text-lg text-amber-900 mb-4 flex items-center gap-2">
-                              <Target class="w-5 h-5" />
-                              Key Milestones ({section.content.milestones.length})
-                            </p>
-                            <div class="grid md:grid-cols-2 gap-4">
-                              {#each section.content.milestones as milestone}
-                                <div class="bg-white p-4 rounded-lg border border-amber-200 shadow-sm">
-                                  <p class="font-bold text-amber-900">{milestone.title}</p>
-                                  <p class="text-sm text-slate-700 mt-1">{milestone.description}</p>
-                                  {#if milestone.targetDate}
-                                    <p class="text-xs text-amber-700 mt-2 font-semibold">Target: {milestone.targetDate}</p>
-                                  {/if}
-                                </div>
-                              {/each}
-                            </div>
-                          </div>
-                        {/if}
-                        {#if section.content.risks && section.content.risks.length > 0}
-                          <div class="bg-gradient-to-r from-red-50 to-pink-50 p-5 rounded-xl border-2 border-red-200">
-                            <p class="font-bold text-lg text-red-900 mb-4 flex items-center gap-2">
-                              <AlertCircle class="w-5 h-5" />
-                              Risk Management ({section.content.risks.length})
-                            </p>
-                            <div class="space-y-3">
-                              {#each section.content.risks as risk}
-                                <div class="bg-white p-4 rounded-lg border border-red-200 shadow-sm">
-                                  <div class="flex items-start justify-between gap-3 mb-2">
-                                    <p class="font-semibold text-red-900 flex-1">{risk.risk}</p>
-                                    <span class="px-3 py-1 text-xs font-bold rounded-full {risk.impact === 'High' ? 'bg-red-200 text-red-900' : risk.impact === 'Medium' ? 'bg-yellow-200 text-yellow-900' : 'bg-green-200 text-green-900'}">
-                                      {risk.impact} Impact
-                                    </span>
-                                  </div>
-                                  {#if risk.mitigation}
-                                    <p class="text-sm text-slate-700 mt-2"><span class="font-semibold">Mitigation:</span> {risk.mitigation}</p>
-                                  {/if}
-                                  {#if risk.contingency}
-                                    <p class="text-sm text-slate-700 mt-2"><span class="font-semibold">Contingency:</span> {risk.contingency}</p>
-                                  {/if}
-                                </div>
-                              {/each}
-                            </div>
-                          </div>
-                        {/if}
-                        <div class="mb-4 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border border-blue-200">
-                          <p class="text-sm font-semibold text-blue-900">
-                            <ClipboardList class="w-4 h-4 inline mr-2" />
-                            Comprehensive Action Plan: {section.content.steps?.length || 0} Detailed Steps
-                          </p>
-                        </div>
-                        
-                        <div class="space-y-4">
-                          {#each section.content.steps as step, i}
-                            <div class="border-l-4 border-indigo-500 pl-6 py-5 bg-gradient-to-r from-slate-50 to-white hover:from-indigo-50 hover:to-blue-50 rounded-r-xl transition-all shadow-md hover:shadow-lg group">
-                              <div class="flex items-start gap-4">
-                                <div class="flex-shrink-0 w-10 h-10 bg-indigo-600 text-white rounded-full flex items-center justify-center font-bold text-base group-hover:scale-110 transition-transform shadow-lg">
-                                  {i + 1}
-                                </div>
-                                <div class="flex-1 min-w-0">
-                                  <p class="font-bold text-xl text-slate-900 mb-2 leading-relaxed">{step.action}</p>
-                                  <div class="flex flex-wrap items-center gap-3 mb-4">
-                                    {#if step.timeframe}
-                                      <span class="inline-flex items-center gap-1 px-3 py-1 text-sm font-semibold rounded-full bg-blue-100 text-blue-800">
-                                        <Timer class="w-4 h-4" />
-                                        {step.timeframe}
-                                      </span>
-                                    {/if}
-                                    {#if step.priority}
-                                      <span class="px-3 py-1 text-sm font-semibold rounded-full {step.priority === 'high' ? 'bg-red-100 text-red-800' : step.priority === 'medium' ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800'}">
-                                        {step.priority.toUpperCase()} Priority
-                                      </span>
-                                    {/if}
-                                    {#if step.estimatedEffort}
-                                      <span class="px-3 py-1 text-sm font-semibold rounded-full bg-purple-100 text-purple-800">
-                                        Effort: {step.estimatedEffort}
-                                      </span>
-                                    {/if}
-                                  </div>
-                                  
-                                  {#if step.subSteps && step.subSteps.length > 0}
-                                    <div class="mb-4 p-4 bg-indigo-50 rounded-lg border border-indigo-200">
-                                      <p class="text-xs font-bold uppercase tracking-wide text-indigo-700 mb-3 flex items-center gap-2">
-                                        <CheckCheck class="w-4 h-4" />
-                                        Sub-Steps ({step.subSteps.length})
-                                      </p>
-                                      <ol class="space-y-2">
-                                        {#each step.subSteps as subStep, subIdx}
-                                          <li class="flex items-start gap-2 text-sm text-slate-700">
-                                            <span class="font-bold text-indigo-600">{subIdx + 1}.</span>
-                                            <span>{subStep}</span>
-                                          </li>
-                                        {/each}
-                                      </ol>
-                                    </div>
-                                  {/if}
-                                  
-                                  {#if step.successCriteria}
-                                    <div class="mb-4 p-4 bg-emerald-50 rounded-lg border border-emerald-200">
-                                      <p class="text-xs font-bold uppercase tracking-wide text-emerald-700 mb-2 flex items-center gap-2">
-                                        <CheckCircle2 class="w-4 h-4" />
-                                        Success Criteria
-                                      </p>
-                                      <p class="text-sm text-slate-700 leading-relaxed">{step.successCriteria}</p>
-                                    </div>
-                                  {/if}
-                                  
-                                  <div class="grid sm:grid-cols-2 gap-4 mt-4">
-                                    {#if step.resources && step.resources.length > 0}
-                                      <div class="bg-white p-5 rounded-lg border-2 border-slate-200 shadow-sm">
-                                        <p class="text-xs font-bold uppercase tracking-wide text-slate-600 mb-4 flex items-center gap-2">
-                                          <BookMarked class="w-4 h-4" />
-                                          Resources ({step.resources.length})
-                                        </p>
-                                        <ul class="space-y-2">
-                                          {#each step.resources as resource}
-                                            <li class="flex items-start gap-2 text-sm">
-                                              <CheckCircle2 class="w-4 h-4 text-indigo-500 mt-0.5 flex-shrink-0" />
-                                              <span class="text-slate-700 leading-relaxed">{resource}</span>
-                                            </li>
-                                          {/each}
-                                        </ul>
-                                      </div>
-                                    {/if}
-                                    
-                                    {#if step.metrics && step.metrics.length > 0}
-                                      <div class="bg-white p-5 rounded-lg border-2 border-slate-200 shadow-sm">
-                                        <p class="text-xs font-bold uppercase tracking-wide text-slate-600 mb-4 flex items-center gap-2">
-                                          <BarChart3 class="w-4 h-4" />
-                                          Success Metrics ({step.metrics.length})
-                                        </p>
-                                        <ul class="space-y-2">
-                                          {#each step.metrics as metric}
-                                            <li class="flex items-start gap-2 text-sm">
-                                              <TrendingUp class="w-4 h-4 text-emerald-500 mt-0.5 flex-shrink-0" />
-                                              <span class="text-slate-700 leading-relaxed">{metric}</span>
-                                            </li>
-                                          {/each}
-                                        </ul>
-                                      </div>
-                                    {/if}
-                                  </div>
-                                  
-                                  {#if step.potentialChallenges && step.potentialChallenges.length > 0}
-                                    <div class="mt-4 p-4 bg-amber-50 rounded-lg border border-amber-200">
-                                      <p class="text-xs font-bold uppercase tracking-wide text-amber-700 mb-3 flex items-center gap-2">
-                                        <AlertCircle class="w-4 h-4" />
-                                        Potential Challenges
-                                      </p>
-                                      <ul class="space-y-2">
-                                        {#each step.potentialChallenges as challenge}
-                                          <li class="flex items-start gap-2 text-sm text-slate-700">
-                                            <AlertCircle class="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
-                                            <span class="leading-relaxed">{challenge}</span>
-                                          </li>
-                                        {/each}
-                                      </ul>
-                                    </div>
-                                  {/if}
-                                  
-                                  {#if step.dependencies && step.dependencies.length > 0}
-                                    <div class="mt-4 p-3 bg-slate-100 rounded-lg border border-slate-300">
-                                      <p class="text-xs font-semibold text-slate-600 mb-2">Depends on: Steps {step.dependencies.join(', ')}</p>
-                                    </div>
-                                  {/if}
-                                  
-                                  {#if step.citationDetails && step.citationDetails.length > 0}
-                                    <div class="mt-4 flex items-center gap-2 flex-wrap">
-                                      <span class="text-xs font-semibold text-slate-600">Sources:</span>
-                                      <div
-                                        class="inline-flex items-center gap-2 flex-wrap"
-                                        on:mouseenter={(e) => handleCitationHover(e, step.citationDetails)}
-                                        on:mouseleave={handleCitationLeave}
-                                        on:mousemove={(e) => { citationTooltipPosition = { x: e.clientX, y: e.clientY }; }}
-                                      >
-                                        {#each step.citationDetails as citation, cIdx}
-                                          <button
-                                            class="relative inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-full bg-indigo-100 text-indigo-800 hover:bg-indigo-200 transition-colors cursor-pointer"
-                                          >
-                                            <Quote class="w-3 h-3" />
-                                            {citation.book_title}
-                                          </button>
-                                        {/each}
-                                      </div>
-                                    </div>
-                                  {/if}
-                                </div>
-                              </div>
-                            </div>
-                          {/each}
-                        </div>
-                      </div>
+                      <ActionPlanView
+                        content={section.content}
+                        onCitationHover={handleCitationHover}
+                        onCitationLeave={handleCitationLeave}
+                        onCitationMove={(e) => { citationTooltipPosition = { x: e.clientX, y: e.clientY }; }}
+                      />
                     
                     {:else if section.format === ContentFormats.CHECKLIST}
                       <div class="space-y-4">
@@ -1016,44 +834,10 @@
                       </div>
                     
                     {:else if section.format === ContentFormats.TIMELINE}
-                      <div class="space-y-8 py-4">
-                        <div class="text-center mb-6">
-                          <span class="inline-flex items-center gap-2 px-4 py-2 bg-indigo-100 text-indigo-800 rounded-full text-sm font-semibold">
-                            <Clock class="w-4 h-4" />
-                            Time Units: {section.content.timeUnits || 'Not specified'}
-                          </span>
-                        </div>
-                        
-                        <div class="relative">
-                          <div class="absolute left-8 top-0 bottom-0 w-1 bg-gradient-to-b from-indigo-300 to-blue-300 -ml-px rounded-full"></div>
-                          
-                          <div class="space-y-8">
-                            {#each section.content.events as event, i}
-                              <div class="relative flex items-start group">
-                                <div class="absolute left-8 -ml-3 w-7 h-7 rounded-full bg-white border-3 border-indigo-500 z-10 group-hover:bg-indigo-500 group-hover:scale-125 transition-all shadow-lg"></div>
-                                
-                                <div class="ml-20 flex-1">
-                                  <div class="flex flex-col p-5 rounded-xl shadow-lg border-l-4 bg-white hover:shadow-xl transition-all" 
-                                       style="border-left-color: {getTimelineGradient(i, section.content.events.length)}">
-                                    <span class="inline-flex items-center gap-1 px-3 py-1 mb-3 text-sm rounded-full bg-indigo-100 text-indigo-800 self-start font-semibold">
-                                      <Clock class="w-3 h-3" />
-                                      {event.time}
-                                    </span>
-                                    <h3 class="font-bold text-xl text-slate-900 mb-2">{event.title}</h3>
-                                    <p class="text-slate-600 leading-relaxed">{event.description}</p>
-                                    {#if event.duration}
-                                      <p class="text-sm text-slate-500 mt-3 flex items-center gap-1">
-                                        <Timer class="w-4 h-4" />
-                                        <span>Duration: {event.duration}</span>
-                                      </p>
-                                    {/if}
-                                  </div>
-                                </div>
-                              </div>
-                            {/each}
-                          </div>
-                        </div>
-                      </div>
+                      <SessionTimeline
+                        timeUnits={section.content.timeUnits || ''}
+                        events={section.content.events || []}
+                      />
                     
                     {:else if section.format === ContentFormats.MINDMAP}
                       <div class="p-6 border-2 border-slate-200 rounded-xl bg-gradient-to-br from-slate-50 to-white">
@@ -1226,8 +1010,10 @@
                 </h2>
                 
                 {#if loadingBookMetadata}
-                  <div class="flex justify-center py-12">
-                    <Loader2 class="w-12 h-12 text-indigo-600 animate-spin" />
+                  <div class="space-y-4 py-4" aria-busy="true">
+                    {#each Array(3) as _, i (i)}
+                      <Skeleton class="h-40 w-full rounded-2xl" />
+                    {/each}
                   </div>
                 {:else if enrichedSources.length > 0}
                   <div class="grid grid-cols-1 gap-6">
@@ -1291,14 +1077,33 @@
                     {/each}
                   </div>
                 {:else}
-                  <div class="text-center py-12">
-                    <BookOpen class="w-16 h-16 text-slate-400 mx-auto mb-4" />
-                    <p class="text-slate-500">No source information available</p>
-                  </div>
+                  <Empty class="py-10">
+                    <EmptyHeader>
+                      <EmptyMedia variant="icon">
+                        <BookOpen class="h-5 w-5" />
+                      </EmptyMedia>
+                      <EmptyTitle>No source information</EmptyTitle>
+                      <EmptyDescription>
+                        Sources will appear here after your coaching content is generated.
+                      </EmptyDescription>
+                    </EmptyHeader>
+                  </Empty>
                 {/if}
               </div>
             {/if}
           </div>
+        {:else}
+          <Empty class="min-h-[420px] rounded-3xl border border-dashed border-slate-200 bg-white/60 py-16 backdrop-blur-xl">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Sparkles class="h-5 w-5" />
+              </EmptyMedia>
+              <EmptyTitle>Ask your coach</EmptyTitle>
+              <EmptyDescription>
+                Enter a question and choose a format to generate personalized coaching content backed by book knowledge.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         {/if}
       </div>
     </div>

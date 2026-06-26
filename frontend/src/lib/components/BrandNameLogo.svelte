@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { cn } from '$lib/utils.js';
+	import { a11y } from '$lib/design/motion';
 
 	type Size = 'sm' | 'md' | 'lg';
 
@@ -42,7 +43,8 @@
 			bare ? '' : sizeClasses[size],
 			interactive &&
 				href !== null &&
-				'cursor-pointer transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-[1.02] hover:shadow-[0_14px_28px_-16px_rgba(99,102,241,0.65)] dark:hover:shadow-[0_16px_30px_-16px_rgba(56,189,248,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+				'cursor-pointer transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-[1.02] hover:shadow-[0_14px_28px_-16px_rgba(99,102,241,0.65)] dark:hover:shadow-[0_16px_30px_-16px_rgba(56,189,248,0.55)]',
+			interactive && href !== null && a11y.focusRing,
 			className
 		)
 	);

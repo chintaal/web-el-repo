@@ -4,6 +4,7 @@
 // `createShortcutRegistry` into one app-wide, ranked retrieval surface.
 import { goto } from '$app/navigation';
 import { theme } from '$lib/stores/theme';
+import { toast } from '$lib/stores/toast';
 
 export type CommandKind = 'navigation' | 'action' | 'ai';
 
@@ -12,11 +13,23 @@ export interface Command {
 	title: string;
 	group?: string;
 	keywords?: string;
+	description?: string;
 	shortcut?: string;
 	kind?: CommandKind;
 	enabled?: () => boolean;
 	run: () => void;
 }
+
+/** Pinned quick actions shown when the palette query is empty. */
+export const QUICK_ACTION_IDS = [
+	'action.timetunes.start-timer',
+	'action.habitforge.new-habit',
+	'action.tb.ankify-chapter',
+	'action.theme'
+] as const;
+
+/** Preferred group order in the palette (unknown groups sort last). */
+export const GROUP_ORDER = ['Recent', 'Quick Actions', 'Navigate', 'Library', 'Actions', 'AI'] as const;
 
 interface Usage {
 	count: number;
@@ -83,6 +96,25 @@ class CommandRegistry {
 			.sort((a, b) => b.s - a.s)
 			.map((x) => x.c);
 	});
+
+	/** Top recently used commands (by last-run timestamp). */
+	recent = $derived.by(() => {
+		void this.usageTick;
+		return this.items
+			.filter((c) => (c.enabled ? c.enabled() : true))
+			.map((c) => ({ c, u: this.#usage[c.id] }))
+			.filter((x) => x.u && x.u.last > 0)
+			.sort((a, b) => b.u!.last - a.u!.last || b.u!.count - a.u!.count)
+			.slice(0, 5)
+			.map((x) => x.c);
+	});
+
+	/** Pinned quick-action commands for the empty-query spotlight view. */
+	quickActions = $derived.by(() =>
+		QUICK_ACTION_IDS.map((id) => this.items.find((c) => c.id === id)).filter(
+			(c): c is Command => !!c && (c.enabled ? c.enabled() : true)
+		)
+	);
 
 	run(id: string) {
 		const c = this.items.find((x) => x.id === id);
@@ -158,7 +190,98 @@ commands.register([
 		group: 'Navigate',
 		kind: 'navigation',
 		keywords: 'insights trends analytics',
+		description: 'Cross-app analytics and trends',
 		run: () => goto('/insightbridge')
+	},
+	{
+		id: 'nav.di-parser',
+		title: 'Open Document Parser',
+		group: 'Navigate',
+		kind: 'navigation',
+		keywords: 'di parser pdf extract',
+		description: 'Parse and extract document structure',
+		run: () => goto('/di-parser')
+	},
+	{
+		id: 'nav.cogitohub',
+		title: 'Open Cogito Hub',
+		group: 'Navigate',
+		kind: 'navigation',
+		keywords: 'hub dashboard overview',
+		description: 'Central hub for all Cogito apps',
+		run: () => goto('/cogitohub')
+	},
+	{
+		id: 'nav.zetta',
+		title: 'Open Zetta',
+		group: 'Navigate',
+		kind: 'navigation',
+		keywords: 'zetta notes knowledge',
+		description: 'Knowledge and notes workspace',
+		run: () => goto('/zetta')
+	},
+	{
+		id: 'nav.account',
+		title: 'Open Account',
+		group: 'Navigate',
+		kind: 'navigation',
+		keywords: 'profile settings user preferences',
+		description: 'Account settings and profile',
+		run: () => goto('/account')
+	},
+	{
+		id: 'nav.timetunes.pomodoro',
+		title: 'Open Pomodoro Timer',
+		group: 'Navigate',
+		kind: 'navigation',
+		keywords: 'pomodoro focus timer timetunes',
+		description: 'TimeTunes focus timer',
+		run: () => goto('/timetunes/pomodoro')
+	},
+	{
+		id: 'nav.timetunes.projects',
+		title: 'Open TimeTunes Projects',
+		group: 'Navigate',
+		kind: 'navigation',
+		keywords: 'projects time tracking timetunes',
+		description: 'Manage time-tracking projects',
+		run: () => goto('/timetunes/projects')
+	},
+	{
+		id: 'action.timetunes.start-timer',
+		title: 'Start timer',
+		group: 'Quick Actions',
+		kind: 'action',
+		keywords: 'pomodoro focus timetunes clock',
+		description: 'Jump to TimeTunes and start a focus session',
+		shortcut: '⌘⇧T',
+		run: () => goto('/timetunes/pomodoro')
+	},
+	{
+		id: 'action.habitforge.new-habit',
+		title: 'New habit',
+		group: 'Quick Actions',
+		kind: 'action',
+		keywords: 'habitforge create add streak',
+		description: 'Create a new habit in HabitForge',
+		shortcut: '⌘⇧H',
+		run: () => {
+			goto('/habitforge');
+			toast.info('Open HabitForge to create a new habit');
+		}
+	},
+	{
+		id: 'action.tb.ankify-chapter',
+		title: 'Ankify chapter',
+		group: 'Quick Actions',
+		kind: 'action',
+		keywords: 'anki flashcards cards chapter textbook',
+		description: 'Generate flashcards from the current chapter',
+		run: () => {
+			// TODO: wire to active book/chapter context from book workspace store
+			toast.info('Open a book chapter to ankify — context-aware routing coming soon');
+			goto('/library');
+		}
 	},
 	{
 		id: 'action.theme',
@@ -166,6 +289,7 @@ commands.register([
 		group: 'Actions',
 		kind: 'action',
 		keywords: 'dark light mode appearance',
+		description: 'Switch between light and dark mode',
 		run: () => theme.toggle()
 	}
 ]);

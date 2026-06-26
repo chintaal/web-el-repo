@@ -1,55 +1,15 @@
 <script>
   import CoursitoLogo from '$lib/cogito/components/logos/coursitoLogo.svelte';
-  import CoursitoIcon from '$lib/cogito/components/icons/coursitoIcon.svelte';
+  import CourseTopicExplorer from '$lib/cogito/components/coursito/CourseTopicExplorer.svelte';
+  import { Skeleton } from '$lib/components/ui/skeleton/index.js';
   import { onMount } from 'svelte';
-  
-  // For animation effects
-  let isLoaded = false;
-  
-  // Sample data for reviews
-  const reviews = [
-    {
-      name: "Alex Johnson",
-      role: "Computer Science Student",
-      image: "https://randomuser.me/api/portraits/men/32.jpg",
-      text: "Coursito helped me find the perfect machine learning course that actually taught practical skills. The 'Actual Learning Score' feature saved me from wasting money on overhyped courses.",
-      stars: 5
-    },
-    {
-      name: "Priya Patel",
-      role: "UX Design Professional",
-      image: "https://randomuser.me/api/portraits/women/44.jpg",
-      text: "The AI recommendations were spot on! Found a UX design course that perfectly matched my skill level and learning goals. I've tried other platforms but nothing compares to the accuracy of Coursito.",
-      stars: 5
-    },
-    {
-      name: "Marcus Chen",
-      role: "Web Developer",
-      image: "https://randomuser.me/api/portraits/men/22.jpg",
-      text: "The verified reviews make all the difference. I can trust that I'm getting honest feedback about courses before investing my time and money. Coursito is now my go-to for all learning decisions.",
-      stars: 4
-    }
-  ];
-  
-  // Sample data for course platforms
-  const platforms = [
-    { name: "Udemy", logo: "https://s.udemycdn.com/meta/default-meta-image-v2.png", courses: "3,500+" },
-    { name: "Coursera", logo: "https://d3njjcbhbojbot.cloudfront.net/api/utilities/v1/imageproxy/https://coursera.s3.amazonaws.com/media/coursera-rebrand-logo-square.png", courses: "1,200+" },
-    { name: "edX", logo: "https://www.edx.org/images/logos/edx-logo-elm.svg", courses: "850+" },
-    { name: "LinkedIn Learning", logo: "https://cdn.lynda.com/static/landing/images/meta/linkedin-learning-banner-image-v2.jpg", courses: "2,100+" },
-    { name: "Pluralsight", logo: "https://www.pluralsight.com/content/dam/pluralsight2/general/icons/light/ps-icon.png", courses: "700+" }
-  ];
-  
-  // Sample metrics for the platform
-  const metrics = [
-    { value: "50,000+", label: "Scraped Reviews Potential" },
-    { value: "8,400+", label: "Online Courses Produced Each Year" },
-    { value: "94%", label: "Users find it hard to decide" },
-    { value: "12,500+", label: "Couses Go Defunct as Time Progresses" }
-  ];
-  
+
+  let { data } = $props();
+
+  let isLoaded = $state(false);
+  const { mlTrack, reviews, platforms, metrics } = data;
+
   onMount(() => {
-    // Trigger animations after component mounts
     setTimeout(() => {
       isLoaded = true;
     }, 100);
@@ -77,7 +37,7 @@
   });
 </script>
 
-<main class="flex flex-col min-h-screen bg-gradient-to-b from-white to-gray-50 text-gray-900 overflow-hidden">
+<main data-accent="rose" class="flex flex-col min-h-screen bg-gradient-to-b from-background to-muted/30 text-foreground overflow-hidden">
   <!-- Hero Section with parallax effect -->
   <section class="relative h-screen flex items-center justify-center overflow-hidden">
     <!-- Background decorative elements with parallax effect -->
@@ -121,8 +81,18 @@
   </section>
   
   <!-- Platform metrics section -->
-  <section class="py-16 bg-white">
+  <section class="py-16 bg-white" aria-busy={!isLoaded}>
     <div class="container mx-auto px-4">
+      {#if !isLoaded}
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-8">
+          {#each Array(4) as _, i (i)}
+            <div class="text-center space-y-3">
+              <Skeleton class="mx-auto h-10 w-24" />
+              <Skeleton class="mx-auto h-4 w-32" />
+            </div>
+          {/each}
+        </div>
+      {:else}
       <div class="grid grid-cols-2 md:grid-cols-4 gap-8 animate-on-scroll opacity-0 transform translate-y-10 transition-all duration-1000">
         {#each metrics as metric}
           <div class="text-center">
@@ -133,6 +103,7 @@
           </div>
         {/each}
       </div>
+      {/if}
     </div>
   </section>
   
@@ -486,6 +457,39 @@
             </div>
           </div>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Course topic explorer with prerequisite map -->
+  <section class="py-24 bg-background relative">
+    <div class="container mx-auto px-4 max-w-6xl">
+      <div class="mb-12 text-center animate-on-scroll opacity-0 transform translate-y-10 transition-all duration-1000">
+        <h2 class="text-3xl md:text-5xl font-bold mb-4">
+          <span class="bg-gradient-to-r from-primary to-primary/70 text-transparent bg-clip-text">Course Paths</span> & Topic Maps
+        </h2>
+        <div class="h-1 w-24 bg-primary/60 mx-auto mb-6 rounded-full"></div>
+        <p class="text-lg text-muted-foreground max-w-2xl mx-auto">
+          Visualize prerequisites, browse topic hierarchies, and discover courses matched to each skill node.
+        </p>
+      </div>
+      <div class="animate-on-scroll opacity-0 transform translate-y-10 transition-all duration-1000 delay-150">
+        {#if !isLoaded}
+          <div class="space-y-4 rounded-xl border border-border bg-card p-6" aria-busy="true">
+            <Skeleton class="h-8 w-2/3" />
+            <Skeleton class="h-4 w-full" />
+            <Skeleton class="h-64 w-full rounded-lg" />
+          </div>
+        {:else}
+        <CourseTopicExplorer
+          trackTitle={mlTrack.trackTitle}
+          trackDescription={mlTrack.trackDescription}
+          courses={mlTrack.courses}
+          topics={mlTrack.topics}
+          graphNodes={mlTrack.graphNodes}
+          graphEdges={mlTrack.graphEdges}
+        />
+        {/if}
       </div>
     </div>
   </section>

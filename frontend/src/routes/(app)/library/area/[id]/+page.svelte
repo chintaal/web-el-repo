@@ -73,7 +73,7 @@
 			newTopicName = '';
 			showNewTopic = false;
 			await load();
-			await loadAreas();
+			await loadAreas({ force: true });
 			toast.success(`Topic "${name}" created`);
 		} catch (e: unknown) {
 			toast.error(e instanceof Error ? e.message : 'Failed to create topic');
@@ -87,7 +87,7 @@
 			await apiClient.updateArea(areaId, { name });
 			editingAreaName = false;
 			await load();
-			await loadAreas();
+			await loadAreas({ force: true });
 		} catch (e: unknown) {
 			toast.error(e instanceof Error ? e.message : 'Failed to rename');
 		}
@@ -96,7 +96,7 @@
 	async function confirmDeleteArea() {
 		try {
 			await apiClient.deleteArea(areaId);
-			await loadAreas();
+			await loadAreas({ force: true });
 			goto('/library');
 		} catch (e: unknown) {
 			toast.error(e instanceof Error ? e.message : 'Failed to delete');
@@ -112,7 +112,7 @@
 			await apiClient.updateTopic(topicId, { name });
 			editingTopic = null;
 			await load();
-			await loadAreas();
+			await loadAreas({ force: true });
 		} catch (e: unknown) {
 			toast.error(e instanceof Error ? e.message : 'Failed to rename');
 		}
@@ -125,7 +125,7 @@
 		try {
 			await apiClient.deleteTopic(id);
 			await load();
-			await loadAreas();
+			await loadAreas({ force: true });
 			toast.success('Topic deleted');
 		} catch (e: unknown) {
 			toast.error(e instanceof Error ? e.message : 'Failed to delete');
@@ -182,7 +182,7 @@
 				try {
 					await apiClient.moveBookToTopic(bookId, topicId);
 					await load();
-					await loadAreas();
+					await loadAreas({ force: true });
 					toast.success('Book moved');
 				} catch (err: unknown) {
 					toast.error(err instanceof Error ? err.message : 'Failed to move');
@@ -223,7 +223,7 @@
 				try {
 					await apiClient.reorderTopics(areaId, ids);
 					await load();
-					await loadAreas();
+					await loadAreas({ force: true });
 					toast.success('Topics reordered');
 				} catch (err: unknown) {
 					toast.error(err instanceof Error ? err.message : 'Failed to reorder');

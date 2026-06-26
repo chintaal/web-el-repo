@@ -1,0 +1,29 @@
+{
+	"$schema": "https://json.schemastore.org/performance-budget.json",
+	"budgets": [
+		{
+			"name": "initial-js",
+			"resourceType": "script",
+			"budget": 300,
+			"unit": "kb",
+			"compression": "gzip",
+			"description": "Total initial JavaScript loaded on first paint"
+		},
+		{
+			"name": "per-route-js",
+			"resourceType": "script",
+			"budget": 75,
+			"unit": "kb",
+			"compression": "gzip",
+			"description": "Per-route lazy chunk JavaScript"
+		},
+		{
+			"name": "global-css",
+			"resourceType": "stylesheet",
+			"budget": 20,
+			"unit": "kb",
+			"compression": "gzip",
+			"description": "Global CSS bundle"
+		}
+	]
+}

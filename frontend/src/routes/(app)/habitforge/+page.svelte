@@ -2,12 +2,29 @@
     import { onMount } from 'svelte';
     import { writable } from 'svelte/store';
     import HabitforgeIcon from '$lib/cogito/components/icons/habitforgeIcon.svelte';
-    
-    // Habit data store
-    const habits = writable([
-        { 
-            id: 1, 
-            name: 'Morning Meditation', 
+    import HabitCard from '$lib/habitforge/components/HabitCard.svelte';
+    import StreakOverview from '$lib/habitforge/components/StreakOverview.svelte';
+    import ProgressRing from '$lib/habitforge/components/ProgressRing.svelte';
+    import type { Habit } from '$lib/habitforge/types.js';
+    import { calculateMomentumScore, isCompletedToday } from '$lib/habitforge/types.js';
+    import { Button } from '$lib/components/ui/button/index.js';
+    import * as Tabs from '$lib/components/ui/tabs/index.js';
+    import { Badge } from '$lib/components/ui/badge/index.js';
+    import { Skeleton } from '$lib/components/ui/skeleton/index.js';
+    import {
+        Empty,
+        EmptyHeader,
+        EmptyMedia,
+        EmptyTitle,
+        EmptyDescription,
+        EmptyContent
+    } from '$lib/components/ui/empty/index.js';
+    import Target from '@lucide/svelte/icons/target';
+
+    const habits = writable<Habit[]>([
+        {
+            id: 1,
+            name: 'Morning Meditation',
             description: 'Practice mindfulness for 10 minutes',
             cue: 'After brushing teeth',
             action: 'Sit on meditation cushion and use Headspace app',
@@ -20,14 +37,14 @@
                 new Date(new Date().setDate(new Date().getDate() - 5)),
                 new Date(new Date().setDate(new Date().getDate() - 6))
             ],
-            targetDays: [0, 1, 2, 3, 4, 5, 6], // All days
+            targetDays: [0, 1, 2, 3, 4, 5, 6],
             reflections: [
                 { date: new Date(new Date().setDate(new Date().getDate() - 7)), text: 'Felt more focused throughout the day' }
             ]
         },
-        { 
-            id: 2, 
-            name: 'Read 20 Pages', 
+        {
+            id: 2,
+            name: 'Read 20 Pages',
             description: 'Read non-fiction books',
             cue: 'After dinner',
             action: 'Sit in reading chair with book',
@@ -38,12 +55,12 @@
                 new Date(new Date().setDate(new Date().getDate() - 2)),
                 new Date(new Date().setDate(new Date().getDate() - 3))
             ],
-            targetDays: [1, 3, 5], // Mon, Wed, Fri
+            targetDays: [1, 3, 5],
             reflections: []
         },
-        { 
-            id: 3, 
-            name: 'Workout', 
+        {
+            id: 3,
+            name: 'Workout',
             description: '30 minute strength training',
             cue: 'Gym clothes laid out night before',
             action: 'Follow planned workout routine',
@@ -53,34 +70,26 @@
                 new Date(new Date().setDate(new Date().getDate() - 8)),
                 new Date(new Date().setDate(new Date().getDate() - 15))
             ],
-            targetDays: [0, 2, 4], // Sun, Tue, Thu
+            targetDays: [0, 2, 4],
             reflections: []
         }
     ]);
 
     // Selected habit for detailed view
-    let selectedHabit = writable(null);
+    let selectedHabit = writable<Habit | null>(null);
     
     // UI State
     let activeTab = writable('dashboard');
     let showAddHabitModal = writable(false);
     let showReflectionModal = writable(false);
     let showReviewModal = writable(false);
+    let hydrating = $state(true);
     
     // Calculate today's date
     const today = new Date();
     const formattedToday = `${today.toLocaleDateString('en-US', { weekday: 'long' })}, ${today.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`;
     
-    // Calculate momentum score (example implementation)
-    function calculateMomentumScore(habit) {
-        const streakMultiplier = habit.streakCount * 2;
-        const reflectionBonus = habit.reflections.length * 5;
-        const completionRate = habit.completedDates.length > 0 ? 50 : 0;
-        return Math.min(100, streakMultiplier + reflectionBonus + completionRate);
-    }
-    
-    // Toggle habit completion for today
-    function toggleHabitCompletion(habitId) {
+    function toggleHabitCompletion(habitId: number) {
         habits.update(habitsList => {
             return habitsList.map(habit => {
                 if (habit.id === habitId) {
@@ -102,12 +111,6 @@
             });
         });
     }
-    
-    // Check if a habit is completed today
-    function isCompletedToday(habit) {
-        const todayString = new Date().toDateString();
-        return habit.completedDates.some(date => date.toDateString() === todayString);
-    }
 
     onMount(() => {
         // Load data from localStorage if available
@@ -125,6 +128,8 @@
             habits.set(parsedHabits);
         }
 
+        hydrating = false;
+
         // Save habits to localStorage whenever they change
         const unsubscribe = habits.subscribe(value => {
             localStorage.setItem('habitforge-habits', JSON.stringify(value));
@@ -138,346 +143,205 @@
     <title>HabitForge | Build Better Habits</title>
 </svelte:head>
 
-<div class="min-h-screen bg-gradient-to-b from-gray-900 to-gray-800 text-white">
-    <!-- Header -->
-    <header class="bg-gray-800/50 backdrop-blur-sm sticky top-0 z-10 border-b border-gray-700">
-        <div class="container mx-auto px-4 py-4 flex justify-between items-center">
-            <div class="flex items-center gap-4">
-                <HabitforgeIcon size={48} />
-                <h1 class="text-2xl font-bold">HabitForge</h1>
+<div data-accent="violet" class="min-h-full bg-background">
+    <header class="shell-header sticky top-0 z-10">
+        <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-4">
+            <div class="flex items-center gap-3">
+                <HabitforgeIcon size={40} />
+                <div>
+                    <h1 class="font-display text-lg font-semibold tracking-tight text-foreground">HabitForge</h1>
+                    <p class="text-xs text-muted-foreground">{formattedToday}</p>
+                </div>
             </div>
-            <div class="text-right">
-                <p class="text-sm text-gray-400">{formattedToday}</p>
-                <button 
-                    class="mt-2 bg-indigo-600 hover:bg-indigo-700 px-4 py-2 rounded-md text-sm font-medium transition-colors"
-                    on:click={() => $showAddHabitModal = true}
-                >
-                    Add New Habit
-                </button>
-            </div>
+            <Button onclick={() => ($showAddHabitModal = true)}>Add habit</Button>
         </div>
     </header>
 
-    <!-- Main Content -->
-    <main class="container mx-auto p-4">
-        <!-- Tabs Navigation -->
-        <div class="flex border-b border-gray-700 mb-6">
-            <button 
-                class="px-4 py-2 font-medium {$activeTab === 'dashboard' ? 'border-b-2 border-indigo-500 text-white' : 'text-gray-400 hover:text-white'}"
-                on:click={() => $activeTab = 'dashboard'}
-            >
-                Dashboard
-            </button>
-            <button 
-                class="px-4 py-2 font-medium {$activeTab === 'weekly' ? 'border-b-2 border-indigo-500 text-white' : 'text-gray-400 hover:text-white'}"
-                on:click={() => $activeTab = 'weekly'}
-            >
-                Weekly Planner
-            </button>
-            <button 
-                class="px-4 py-2 font-medium {$activeTab === 'analytics' ? 'border-b-2 border-indigo-500 text-white' : 'text-gray-400 hover:text-white'}"
-                on:click={() => $activeTab = 'analytics'}
-            >
-                Analytics
-            </button>
-        </div>
-
-        <!-- Dashboard Tab -->
-        {#if $activeTab === 'dashboard'}
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                <!-- Feature 1: Daily Habit Tracker Grid with Streaks -->
-                <div class="bg-gray-800/50 backdrop-blur-sm rounded-xl p-6 border border-gray-700 shadow-lg">
-                    <h2 class="text-xl font-bold mb-4">Today's Habits</h2>
-                    
-                    {#each $habits as habit (habit.id)}
-                        <div class="mb-4 p-4 bg-gray-700/50 rounded-lg hover:bg-gray-700 transition-colors">
-                            <div class="flex justify-between items-center">
-                                <div>
-                                    <h3 class="font-semibold text-lg">{habit.name}</h3>
-                                    <p class="text-sm text-gray-400">{habit.description}</p>
-                                </div>
-                                
-                                <!-- Checkbox to mark habit completion -->
-                                <button 
-                                    class="w-8 h-8 rounded-full flex items-center justify-center transition-all {isCompletedToday(habit) ? 'bg-green-500 text-white' : 'bg-gray-600 text-gray-300'}"
-                                    on:click={() => toggleHabitCompletion(habit.id)}
-                                >
-                                    {#if isCompletedToday(habit)}
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                                            <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
-                                        </svg>
-                                    {/if}
-                                </button>
-                            </div>
-                            
-                            <!-- Streak counter -->
-                            <div class="mt-2 flex items-center text-sm">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-yellow-500 mr-1" viewBox="0 0 20 20" fill="currentColor">
-                                    <path d="M12.395 2.553a1 1 0 00-1.45-.385c-.345.23-.614.558-.822.88-.214.33-.403.713-.57 1.116-.334.804-.614 1.768-.84 2.734a31.365 31.365 0 00-.613 3.58 2.64 2.64 0 01-.945-1.067c-.328-.68-.398-1.534-.398-2.654A1 1 0 005.05 6.05 6.981 6.981 0 003 11a7 7 0 1011.95-4.95c-.592-.591-.98-.985-1.348-1.467-.363-.476-.724-1.063-1.207-2.03zM12.12 15.12A3 3 0 017 13s.879.5 2.5.5c0-1 .5-4 1.25-4.5.5 1 .786 1.293 1.371 1.879A2.99 2.99 0 0113 13a2.99 2.99 0 01-.879 2.121z" />
-                                </svg>
-                                <span>{habit.streakCount} day streak</span>
-                                
-                                <!-- Feature 6: Milestone Badges -->
-                                {#if habit.streakCount >= 7}
-                                    <span class="ml-2 px-2 py-1 bg-indigo-600 rounded-full text-xs">Week 1 🎉</span>
-                                {/if}
-                                {#if habit.streakCount >= 21}
-                                    <span class="ml-2 px-2 py-1 bg-purple-600 rounded-full text-xs">21 Days 🔥</span>
-                                {/if}
-                                {#if habit.streakCount >= 60}
-                                    <span class="ml-2 px-2 py-1 bg-amber-600 rounded-full text-xs">60 Days 🏆</span>
-                                {/if}
-                            </div>
-                            
-                            <!-- Feature 8: Momentum Score -->
-                            <div class="mt-3">
-                                <p class="text-xs text-gray-400 mb-1">Momentum Score</p>
-                                <div class="w-full bg-gray-600 rounded-full h-2.5">
-                                    <div 
-                                        class="bg-gradient-to-r from-blue-500 to-indigo-600 h-2.5 rounded-full" 
-                                        style="width: {calculateMomentumScore(habit)}%"
-                                    ></div>
-                                </div>
-                            </div>
-                        </div>
+    <main class="mx-auto max-w-5xl px-6 py-8 pb-20" aria-busy={hydrating}>
+        {#if hydrating}
+            <div class="space-y-6">
+                <Skeleton class="h-28 w-full rounded-xl" />
+                <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                    {#each Array(4) as _, i (i)}
+                        <Skeleton class="h-36 w-full rounded-xl" />
                     {/each}
-                    
-                    {#if $habits.length === 0}
-                        <p class="text-gray-400 text-center py-4">No habits created yet. Click "Add New Habit" to get started!</p>
-                    {/if}
-                </div>
-
-                <!-- Feature 7: Weekly Planning Preview -->
-                <div class="bg-gray-800/50 backdrop-blur-sm rounded-xl p-6 border border-gray-700 shadow-lg">
-                    <div class="flex justify-between items-center mb-4">
-                        <h2 class="text-xl font-bold">Weekly Schedule</h2>
-                        <button 
-                            class="text-sm text-indigo-400 hover:text-indigo-300"
-                            on:click={() => $activeTab = 'weekly'}
-                        >
-                            View Full Calendar
-                        </button>
-                    </div>
-                    
-                    <div class="grid grid-cols-7 gap-1 text-center mb-2">
-                        {#each ['S', 'M', 'T', 'W', 'T', 'F', 'S'] as day}
-                            <div class="text-xs text-gray-400">{day}</div>
-                        {/each}
-                    </div>
-                    
-                    {#each $habits as habit (habit.id)}
-                        <div class="mb-3">
-                            <p class="text-sm mb-1 truncate">{habit.name}</p>
-                            <div class="grid grid-cols-7 gap-1">
-                                {#each Array(7).fill(0).map((_, i) => i) as dayIndex}
-                                    <div 
-                                        class="h-6 rounded-sm border {habit.targetDays.includes(dayIndex) ? 'border-indigo-500 bg-indigo-900/30' : 'border-gray-700 bg-gray-800/30'}"
-                                    ></div>
-                                {/each}
-                            </div>
-                        </div>
-                    {/each}
-                </div>
-
-                <!-- Feature 5: Habit Loop Breakdown -->
-                <div class="bg-gray-800/50 backdrop-blur-sm rounded-xl p-6 border border-gray-700 shadow-lg">
-                    <h2 class="text-xl font-bold mb-4">Habit Loop Design</h2>
-                    
-                    {#if $habits.length > 0}
-                        {#each $habits.slice(0, 1) as habit (habit.id)}
-                            <div class="mb-4">
-                                <h3 class="font-semibold text-lg mb-3">{habit.name}</h3>
-                                
-                                <div class="flex justify-between gap-3 mb-2">
-                                    <!-- Cue -->
-                                    <div class="flex-1 bg-gray-700/50 rounded-lg p-3">
-                                        <p class="text-xs text-indigo-400 font-medium">CUE</p>
-                                        <p class="mt-1">{habit.cue}</p>
-                                    </div>
-                                    
-                                    <!-- Action -->
-                                    <div class="flex-1 bg-gray-700/50 rounded-lg p-3">
-                                        <p class="text-xs text-green-400 font-medium">ACTION</p>
-                                        <p class="mt-1">{habit.action}</p>
-                                    </div>
-                                    
-                                    <!-- Reward -->
-                                    <div class="flex-1 bg-gray-700/50 rounded-lg p-3">
-                                        <p class="text-xs text-amber-400 font-medium">REWARD</p>
-                                        <p class="mt-1">{habit.reward}</p>
-                                    </div>
-                                </div>
-                            </div>
-                        {/each}
-                        
-                        <div class="flex justify-center mt-4">
-                            <button 
-                                class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 rounded-md text-sm font-medium transition-colors"
-                                on:click={() => $selectedHabit = $habits[0]}
-                            >
-                                Edit Habit Loop
-                            </button>
-                        </div>
-                        
-                        <!-- Feature 4: Habit Stacking Suggestions -->
-                        <div class="mt-6 border-t border-gray-700 pt-4">
-                            <h3 class="text-lg font-medium mb-3">Habit Stacking Suggestions</h3>
-                            
-                            <div class="bg-gray-700/30 rounded-lg p-3">
-                                <p class="text-sm">After <span class="text-indigo-400">{$habits[0].name}</span>, try:</p>
-                                <ul class="mt-2 space-y-2">
-                                    <li class="flex items-center gap-2">
-                                        <span class="w-1.5 h-1.5 bg-indigo-400 rounded-full"></span>
-                                        <span>Drink a glass of water</span>
-                                    </li>
-                                    <li class="flex items-center gap-2">
-                                        <span class="w-1.5 h-1.5 bg-indigo-400 rounded-full"></span>
-                                        <span>Journal for 2 minutes</span>
-                                    </li>
-                                </ul>
-                            </div>
-                        </div>
-                    {:else}
-                        <p class="text-gray-400 text-center py-4">Add your first habit to see the habit loop design!</p>
-                    {/if}
                 </div>
             </div>
-            
-            <!-- Feature 3: Reflection Section -->
-            <div class="mt-8 bg-gray-800/50 backdrop-blur-sm rounded-xl p-6 border border-gray-700 shadow-lg">
-                <div class="flex justify-between items-center mb-4">
-                    <h2 class="text-xl font-bold">Weekly Reflection</h2>
-                    <button 
-                        class="bg-indigo-600 hover:bg-indigo-700 px-4 py-2 rounded-md text-sm font-medium transition-colors"
-                        on:click={() => $showReflectionModal = true}
-                    >
-                        Add Reflection
-                    </button>
-                </div>
-                
-                {#if $habits.some(h => h.reflections && h.reflections.length > 0)}
-                    <div class="space-y-4">
+        {:else}
+        <Tabs.Root value={$activeTab} onValueChange={(v) => activeTab.set(v)} class="space-y-6">
+            <Tabs.List>
+                <Tabs.Trigger value="dashboard">Dashboard</Tabs.Trigger>
+                <Tabs.Trigger value="weekly">Weekly planner</Tabs.Trigger>
+                <Tabs.Trigger value="analytics">Analytics</Tabs.Trigger>
+            </Tabs.List>
+
+            <Tabs.Content value="dashboard" class="space-y-6">
+                <StreakOverview habits={$habits} />
+
+                <section>
+                    <div class="mb-4 flex items-center justify-between">
+                        <h2 class="font-display text-sm font-semibold text-foreground">Today's habits</h2>
+                        <Badge variant="secondary">{$habits.filter((h) => isCompletedToday(h)).length}/{$habits.length} done</Badge>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                         {#each $habits as habit (habit.id)}
-                            {#if habit.reflections && habit.reflections.length > 0}
-                                {#each habit.reflections as reflection}
-                                    <div class="bg-gray-700/30 rounded-lg p-4">
-                                        <div class="flex justify-between mb-2">
-                                            <p class="font-semibold">{habit.name}</p>
-                                            <p class="text-xs text-gray-400">{reflection.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</p>
-                                        </div>
-                                        <p class="text-gray-300">{reflection.text}</p>
-                                    </div>
-                                {/each}
-                            {/if}
+                            <HabitCard
+                                {habit}
+                                onToggle={toggleHabitCompletion}
+                                onSelect={(h) => ($selectedHabit = h)}
+                            />
                         {/each}
                     </div>
-                {:else}
-                    <p class="text-gray-400 text-center py-4">No reflections yet. Add your first reflection to track your habit journey!</p>
-                {/if}
-            </div>
-            
-            <!-- Feature 10: Automatic Habit Review Preview -->
-            <div class="mt-8 bg-indigo-900/30 rounded-xl p-6 border border-indigo-800 shadow-lg">
-                <div class="flex items-start">
-                    <div class="flex-shrink-0 bg-indigo-600 rounded-lg p-2">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2h-1V9a1 1 0 00-1-1z" clip-rule="evenodd" />
-                        </svg>
-                    </div>
-                    
-                    <div class="ml-4">
-                        <h2 class="text-xl font-bold mb-2">Weekly Review Available</h2>
-                        <p class="text-gray-300">Get insights on your progress and suggestions for improvement.</p>
-                        
-                        <button 
-                            class="mt-4 bg-indigo-600 hover:bg-indigo-700 px-4 py-2 rounded-md text-sm font-medium transition-colors"
-                            on:click={() => $showReviewModal = true}
-                        >
-                            View Weekly Review
-                        </button>
-                    </div>
-                </div>
-            </div>
-        {/if}
-        
-        <!-- Weekly Planning Tab -->
-        {#if $activeTab === 'weekly'}
-            <div class="bg-gray-800/50 backdrop-blur-sm rounded-xl p-6 border border-gray-700 shadow-lg">
-                <h2 class="text-xl font-bold mb-6">Weekly Planner</h2>
-                
-                <!-- Days of week header -->
-                <div class="grid grid-cols-7 gap-3 mb-4">
-                    {#each ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as day, index}
-                        <div class="text-center p-2 rounded-lg {index === new Date().getDay() ? 'bg-indigo-900/50 font-medium' : ''}">{day}</div>
-                    {/each}
-                </div>
-                
-                <!-- Habit schedule grid -->
-                {#each $habits as habit (habit.id)}
-                    <div class="mb-6">
-                        <div class="flex items-center mb-2">
-                            <h3 class="font-medium">{habit.name}</h3>
-                            <span class="ml-2 px-2 py-0.5 rounded-full text-xs bg-gray-700">{habit.streakCount} day streak</span>
+
+                    {#if $habits.length === 0}
+                        <Empty class="border border-dashed bg-muted/20 py-10">
+                            <EmptyHeader>
+                                <EmptyMedia variant="icon">
+                                    <Target class="h-5 w-5" />
+                                </EmptyMedia>
+                                <EmptyTitle>No habits yet</EmptyTitle>
+                                <EmptyDescription>
+                                    Add your first habit to start tracking streaks and building momentum.
+                                </EmptyDescription>
+                            </EmptyHeader>
+                            <EmptyContent>
+                                <Button size="sm" onclick={() => ($showAddHabitModal = true)}>Add habit</Button>
+                            </EmptyContent>
+                        </Empty>
+                    {/if}
+                </section>
+
+                <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                    <section class="rounded-xl border border-border bg-card p-6 shadow-[var(--shadow-xs)]">
+                        <div class="mb-4 flex items-center justify-between">
+                            <h2 class="font-display text-sm font-semibold text-foreground">Weekly schedule</h2>
+                            <Button variant="link" class="h-auto p-0" onclick={() => ($activeTab = 'weekly')}>View full</Button>
                         </div>
-                        
-                        <div class="grid grid-cols-7 gap-3">
-                            {#each Array(7).fill(0).map((_, i) => i) as dayIndex}
-                                <div 
-                                    class="border rounded-lg p-3 min-h-20 flex flex-col items-center justify-center cursor-pointer transition-all {habit.targetDays.includes(dayIndex) ? 'border-indigo-500 bg-indigo-900/30' : 'border-gray-700'}"
-                                >
-                                    {#if habit.targetDays.includes(dayIndex)}
-                                        <div class="w-4 h-4 rounded-full bg-indigo-500 mb-2"></div>
-                                        <span class="text-xs text-center">Scheduled</span>
-                                    {:else}
-                                        <div class="w-4 h-4 rounded-full border border-gray-500 mb-2"></div>
-                                        <span class="text-xs text-gray-500 text-center">Tap to schedule</span>
-                                    {/if}
-                                </div>
+                        <div class="mb-2 grid grid-cols-7 gap-1 text-center">
+                            {#each ['S', 'M', 'T', 'W', 'T', 'F', 'S'] as day, i (i)}
+                                <div class="text-[10px] text-muted-foreground">{day}</div>
                             {/each}
                         </div>
-                    </div>
-                {/each}
-            </div>
-        {/if}
-        
-        <!-- Analytics Tab -->
-        {#if $activeTab === 'analytics'}
-            <div class="bg-gray-800/50 backdrop-blur-sm rounded-xl p-6 border border-gray-700 shadow-lg">
-                <h2 class="text-xl font-bold mb-6">Habit Analytics</h2>
-                
-                <!-- Placeholder for charts - Feature 2 -->
-                <div class="mb-8">
-                    <h3 class="text-lg font-medium mb-3">Completion Rate</h3>
-                    <div class="bg-gray-700/50 rounded-lg p-4 h-64 flex items-center justify-center">
-                        <p class="text-gray-400">Chart visualization would go here.<br>Using Chart.js or similar library.</p>
-                    </div>
-                </div>
-                
-                <!-- Feature 9: Focus Mode Preview -->
-                <div class="mt-8">
-                    <h3 class="text-lg font-medium mb-3">Focus Sessions</h3>
-                    <div class="bg-gray-700/30 rounded-lg p-6">
-                        <div class="text-center">
-                            <p class="text-2xl font-bold mb-2">Pomodoro Timer</p>
-                            <p class="text-gray-400 mb-4">Focus on your habits with timed sessions</p>
-                            
-                            <div class="flex justify-center gap-4 mb-6">
-                                <button class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 rounded-md text-sm font-medium transition-colors">
-                                    25 min Focus
-                                </button>
-                                <button class="px-4 py-2 bg-indigo-600/50 hover:bg-indigo-700 rounded-md text-sm font-medium transition-colors">
-                                    5 min Break
-                                </button>
+                        {#each $habits as habit (habit.id)}
+                            <div class="mb-3">
+                                <p class="mb-1 truncate text-xs font-medium text-foreground">{habit.name}</p>
+                                <div class="grid grid-cols-7 gap-1">
+                                    {#each Array(7).fill(0).map((_, i) => i) as dayIndex (dayIndex)}
+                                        <div class={['h-5 rounded-sm border', habit.targetDays.includes(dayIndex) ? 'border-primary/40 bg-primary/10' : 'border-border/60 bg-muted/30']}></div>
+                                    {/each}
+                                </div>
                             </div>
-                            
-                            <div class="text-sm text-gray-400">
-                                <p>Focus mode blocks distractions and helps you stay on track</p>
-                                <p>Link it to specific habits like "Deep Work" or "Reading"</p>
+                        {/each}
+                    </section>
+
+                    <section class="rounded-xl border border-border bg-card p-6 shadow-[var(--shadow-xs)]">
+                        <h2 class="mb-4 font-display text-sm font-semibold text-foreground">Habit loop</h2>
+                        {#if $habits.length > 0}
+                            {@const habit = $habits[0]}
+                            <h3 class="mb-3 font-medium text-foreground">{habit.name}</h3>
+                            <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                <div class="rounded-lg border border-border/60 bg-muted/30 p-3">
+                                    <p class="text-[10px] font-semibold uppercase tracking-wide text-primary">Cue</p>
+                                    <p class="mt-1 text-sm">{habit.cue}</p>
+                                </div>
+                                <div class="rounded-lg border border-border/60 bg-muted/30 p-3">
+                                    <p class="text-[10px] font-semibold uppercase tracking-wide text-emerald-600">Action</p>
+                                    <p class="mt-1 text-sm">{habit.action}</p>
+                                </div>
+                                <div class="rounded-lg border border-border/60 bg-muted/30 p-3">
+                                    <p class="text-[10px] font-semibold uppercase tracking-wide text-amber-600">Reward</p>
+                                    <p class="mt-1 text-sm">{habit.reward}</p>
+                                </div>
+                            </div>
+                        {:else}
+                            <p class="text-sm text-muted-foreground">Add a habit to see its loop design.</p>
+                        {/if}
+                    </section>
+                </div>
+
+                <section class="rounded-xl border border-border bg-card p-6 shadow-[var(--shadow-xs)]">
+                    <div class="mb-4 flex items-center justify-between">
+                        <h2 class="font-display text-sm font-semibold text-foreground">Weekly reflection</h2>
+                        <Button size="sm" onclick={() => ($showReflectionModal = true)}>Add reflection</Button>
+                    </div>
+                    {#if $habits.some((h) => h.reflections?.length)}
+                        <div class="space-y-3">
+                            {#each $habits as habit (habit.id)}
+                                {#each habit.reflections as reflection, i (`${habit.id}-${i}`)}
+                                    <div class="rounded-lg border border-border/60 bg-muted/20 p-4">
+                                        <div class="mb-1 flex justify-between">
+                                            <p class="text-sm font-medium text-foreground">{habit.name}</p>
+                                            <p class="text-xs text-muted-foreground">{reflection.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</p>
+                                        </div>
+                                        <p class="text-sm text-muted-foreground">{reflection.text}</p>
+                                    </div>
+                                {/each}
+                            {/each}
+                        </div>
+                    {:else}
+                        <p class="text-sm text-muted-foreground">No reflections yet.</p>
+                    {/if}
+                </section>
+
+                <section class="rounded-xl border border-primary/20 bg-primary/5 p-6">
+                    <h2 class="mb-2 font-display text-sm font-semibold text-foreground">Weekly review</h2>
+                    <p class="mb-4 text-sm text-muted-foreground">Insights on progress and suggested improvements.</p>
+                    <Button onclick={() => ($showReviewModal = true)}>View weekly review</Button>
+                </section>
+            </Tabs.Content>
+
+            <Tabs.Content value="weekly">
+                <section class="rounded-xl border border-border bg-card p-6 shadow-[var(--shadow-xs)]">
+                    <h2 class="mb-6 font-display text-sm font-semibold text-foreground">Weekly planner</h2>
+                    <div class="mb-4 grid grid-cols-7 gap-3">
+                        {#each ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as day, index (index)}
+                            <div class={['rounded-lg p-2 text-center text-xs', index === new Date().getDay() ? 'bg-primary/10 font-medium text-primary' : 'text-muted-foreground']}>{day}</div>
+                        {/each}
+                    </div>
+                    {#each $habits as habit (habit.id)}
+                        <div class="mb-6">
+                            <div class="mb-2 flex items-center gap-2">
+                                <h3 class="text-sm font-medium text-foreground">{habit.name}</h3>
+                                <Badge variant="secondary">{habit.streakCount} day streak</Badge>
+                            </div>
+                            <div class="grid grid-cols-7 gap-3">
+                                {#each Array(7).fill(0).map((_, i) => i) as dayIndex (dayIndex)}
+                                    <div class={['flex min-h-16 flex-col items-center justify-center rounded-lg border p-2', habit.targetDays.includes(dayIndex) ? 'border-primary/40 bg-primary/5' : 'border-border']}>
+                                        {#if habit.targetDays.includes(dayIndex)}
+                                            <div class="mb-1 h-3 w-3 rounded-full bg-primary"></div>
+                                            <span class="text-[10px] text-muted-foreground">Scheduled</span>
+                                        {:else}
+                                            <div class="mb-1 h-3 w-3 rounded-full border border-muted-foreground/40"></div>
+                                        {/if}
+                                    </div>
+                                {/each}
                             </div>
                         </div>
+                    {/each}
+                </section>
+            </Tabs.Content>
+
+            <Tabs.Content value="analytics">
+                <section class="rounded-xl border border-border bg-card p-6 shadow-[var(--shadow-xs)]">
+                    <h2 class="mb-6 font-display text-sm font-semibold text-foreground">Habit analytics</h2>
+                    <div class="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                        {#each $habits as habit (habit.id)}
+                            <div class="flex flex-col items-center rounded-lg border border-border/60 bg-muted/20 p-4">
+                                <ProgressRing
+                                    progress={calculateMomentumScore(habit)}
+                                    size={96}
+                                    strokeWidth={8}
+                                    label="{calculateMomentumScore(habit)}%"
+                                    sublabel={habit.name}
+                                />
+                            </div>
+                        {/each}
                     </div>
-                </div>
-            </div>
+                    <p class="text-center text-sm text-muted-foreground">Momentum score combines streaks, reflections, and completion history.</p>
+                </section>
+            </Tabs.Content>
+        </Tabs.Root>
         {/if}
     </main>
 </div>

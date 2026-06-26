@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
-	import { goto } from '$app/navigation';
 	import { apiClient } from '$lib/api/client';
+	import { activeTimer } from '$lib/timetunes/stores/activeTimer.svelte.js';
 	import { toast } from '$lib/stores/toast';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -12,7 +12,6 @@
 	import Pause from '@lucide/svelte/icons/pause';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import SkipForward from '@lucide/svelte/icons/skip-forward';
-	import Timer from '@lucide/svelte/icons/timer';
 
 	const WORK = 'work';
 	const SHORT_BREAK = 'short-break';
@@ -45,6 +44,21 @@
 		const mins = Math.floor(seconds / 60);
 		const secs = seconds % 60;
 		return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+	}
+
+	function syncMiniTimer() {
+		const label =
+			timerState === WORK ? 'Focus' : timerState === SHORT_BREAK ? 'Short break' : 'Long break';
+		const color =
+			timerState === WORK ? '#d97706' : timerState === SHORT_BREAK ? '#10b981' : '#2563eb';
+		activeTimer.update({
+			mode: 'pomodoro',
+			label,
+			timeDisplay: formatTime(timeLeft),
+			running: isRunning,
+			accentColor: color,
+			description: 'Pomodoro session'
+		});
 	}
 
 	function showNotification(title: string, body: string) {
@@ -90,15 +104,18 @@
 			if (timeLeft > 0) {
 				timeLeft--;
 				progress = (timeLeft / durationFor(timerState)) * 100;
+				syncMiniTimer();
 			} else {
 				completeSession();
 			}
 		}, 1000);
+		syncMiniTimer();
 	}
 
 	function pauseTimer() {
 		isRunning = false;
 		if (timerInterval) clearInterval(timerInterval);
+		syncMiniTimer();
 	}
 
 	function resetTimer() {
@@ -107,6 +124,7 @@
 		startTime = null;
 		timeLeft = durationFor(timerState);
 		progress = 100;
+		activeTimer.clear();
 	}
 
 	function skipSession() {
@@ -147,6 +165,7 @@
 		startTime = null;
 		timeLeft = durationFor(timerState);
 		progress = 100;
+		syncMiniTimer();
 	}
 
 	function switchTo(state: TimerState) {
@@ -162,14 +181,8 @@
 	);
 </script>
 
-<div data-accent="amber" class="mx-auto max-w-5xl px-6 py-10 pb-20">
-	<header class="mb-8 flex items-start justify-between gap-4">
-		<div>
-			<h1 class="font-display text-[1.875rem] font-bold leading-tight tracking-tight text-foreground">Pomodoro</h1>
-			<p class="mt-1 text-sm text-muted-foreground">Focus sessions are saved to your TimeTunes entries</p>
-		</div>
-		<Button variant="outline" size="sm" onclick={() => goto('/timetunes')}><Timer class="h-4 w-4" />Timer</Button>
-	</header>
+<div class="mx-auto max-w-5xl px-6 py-8 pb-20">
+	<p class="mb-6 text-sm text-muted-foreground">Focus sessions are saved to your TimeTunes entries</p>
 
 	<div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
 		<div class="lg:col-span-2 flex flex-col gap-6">

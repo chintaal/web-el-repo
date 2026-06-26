@@ -9,15 +9,15 @@
 	import ChapterManagerModal from '$lib/tb/components/ChapterManagerModal.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
-	import Scissors from '@lucide/svelte/icons/scissors';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
-	import Zap from '@lucide/svelte/icons/zap';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
-	import Package from '@lucide/svelte/icons/package';
 	import Files from '@lucide/svelte/icons/files';
 	import Network from '@lucide/svelte/icons/network';
+	import TextbookWorkspaceStepper, {
+		type WorkspaceStepId
+	} from '$lib/tb/components/TextbookWorkspaceStepper.svelte';
 	import type { LayoutData } from './$types';
 
 	let { data, children } = $props<{ data: LayoutData; children: any }>();
@@ -58,18 +58,17 @@
 		}
 	});
 
-	// Determine active sub-view from current path for nav highlighting
 	let currentPath = $derived($page.url.pathname);
-	let activeView = $derived.by(() => {
-		if (currentPath.includes('/chapter-splitter')) return 'splitter';
-		if (currentPath.includes('/splits')) return 'splits';
-		if (currentPath.includes('/auto-cutter')) return 'auto-cutter';
-		if (currentPath.includes('/pdf-cutter')) return 'pdf-cutter';
-		if (currentPath.includes('/anki-builder')) return 'anki-builder';
-		if (currentPath.includes('/ankify')) return 'ankify';
-		if (currentPath.includes('/tree')) return 'tree';
-		return 'dashboard';
+	let activeStep = $derived.by((): WorkspaceStepId => {
+		if (currentPath.includes('/chapter-splitter')) return 'structure';
+		if (currentPath.includes('/pdf-cutter')) return 'manual-cut';
+		if (currentPath.includes('/auto-cutter')) return 'auto-cut';
+		if (currentPath.includes('/anki-builder') || currentPath.includes('/ankify')) return 'ankify';
+		return 'pipeline';
 	});
+	let showSecondaryNav = $derived(
+		currentPath.includes('/splits') || currentPath.includes('/tree') || currentPath.includes('/chapter/')
+	);
 
 	async function confirmDeleteBook() {
 		if (deletingBook) return;
@@ -148,29 +147,25 @@
 				</div>
 			</div>
 
-			<!-- Navigation pills -->
-			<nav class="flex items-center gap-1 px-5 pb-2">
-				<button class="nav-pill" data-active={activeView === 'dashboard'} onclick={() => goto(`/tb/books/${bookId}`)}>
-					<BookOpen class="h-3.5 w-3.5" />Pipeline
+			<!-- Guided pipeline stepper -->
+			<div class="px-5 pb-3">
+				<TextbookWorkspaceStepper {bookId} activeStep={activeStep} />
+			</div>
+
+			<!-- Secondary utilities -->
+			<nav class="flex items-center gap-1 border-t border-border/50 px-5 py-1.5">
+				<span class="mr-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground/60">Tools</span>
+				<button class="nav-pill text-xs" onclick={() => goto(`/tb/books/${bookId}/splits`)}>
+					<Files class="h-3 w-3" />Splits
 				</button>
-				<button class="nav-pill" data-active={activeView === 'splitter'} onclick={() => goto(`/tb/books/${bookId}/chapter-splitter`)}>
-					<Scissors class="h-3.5 w-3.5" />Splitter
+				<button class="nav-pill text-xs" onclick={() => goto(`/tb/books/${bookId}/tree`)}>
+					<Network class="h-3 w-3" />Tree
 				</button>
-				<button class="nav-pill" data-active={activeView === 'splits'} onclick={() => goto(`/tb/books/${bookId}/splits`)}>
-					<Files class="h-3.5 w-3.5" />Splits
-				</button>
-				<button class="nav-pill" data-active={activeView === 'pdf-cutter'} onclick={() => goto(`/tb/books/${bookId}/pdf-cutter`)}>
-					<Scissors class="h-3.5 w-3.5" />Manual
-				</button>
-				<button class="nav-pill" data-active={activeView === 'auto-cutter'} onclick={() => goto(`/tb/books/${bookId}/auto-cutter`)}>
-					<Zap class="h-3.5 w-3.5" />Auto-Cut
-				</button>
-				<button class="nav-pill" data-active={activeView === 'tree'} onclick={() => goto(`/tb/books/${bookId}/tree`)}>
-					<Network class="h-3.5 w-3.5" />Tree Cutter
-				</button>
-				<button class="nav-pill" data-active={activeView === 'anki-builder'} onclick={() => goto(`/tb/books/${bookId}/anki-builder`)}>
-					<Package class="h-3.5 w-3.5" />Export
-				</button>
+				{#if showSecondaryNav}
+					<button class="nav-pill text-xs ml-auto" onclick={() => goto(`/tb/books/${bookId}`)}>
+						<BookOpen class="h-3 w-3" />Back to pipeline
+					</button>
+				{/if}
 			</nav>
 		</header>
 

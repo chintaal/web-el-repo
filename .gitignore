@@ -82,6 +82,9 @@ frontend/e2e/screenshots
 *.env
 test-textbooks/*
 
+# Generated CoachPilot RAG artifacts (regenerate with KnowledgeBaseParsing/genembed_chunked.py)
+KnowledgeBaseParsing/chunked_summaries/chunks_with_embeddings.json
+
 # Local Python virtualenvs (never commit)
 .venv/
 **/.venv/
@@ -92,3 +95,7 @@ graphify-out/
 web-el-report/texmf/*
 web-el-report/texmf/
 *.tex
+
+/knowledge-base/
+/KnowledgeBaseParsing/
+

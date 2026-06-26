@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { cn } from '$lib/utils.js';
+	import { a11y } from '$lib/design/motion';
 
 	type Size = 'sm' | 'md' | 'lg';
 	type Source = 'logo' | 'favicon';
@@ -35,7 +36,8 @@
 			sizeClasses[size],
 			interactive &&
 				href !== null &&
-				'cursor-pointer transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-[1.03] hover:shadow-[0_16px_30px_-18px_rgba(99,102,241,0.7)] dark:hover:shadow-[0_18px_34px_-18px_rgba(56,189,248,0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+				'cursor-pointer transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-[1.03] hover:shadow-[0_16px_30px_-18px_rgba(99,102,241,0.7)] dark:hover:shadow-[0_18px_34px_-18px_rgba(56,189,248,0.6)]',
+			interactive && href !== null && a11y.focusRing,
 			className
 		)
 	);

@@ -30,6 +30,7 @@
 	import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
 	import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
 	import EyeOff from '@lucide/svelte/icons/eye-off';
+	import WorkspaceStepFrame from '$lib/tb/components/WorkspaceStepFrame.svelte';
 
 	let { data } = $props<{ data: PageData }>();
 
@@ -149,27 +150,25 @@
 	}
 </script>
 
-<main class="mx-auto max-w-5xl px-6 py-8">
+<WorkspaceStepFrame
+	title="Auto-Cutter"
+	description="AI-assisted segmentation using chapter-aware anchors and two-stage cut detection."
+>
+<main class="px-6 py-8">
 	<div class="space-y-6">
-		<div class="flex items-center justify-between">
-			<div>
-				<h2 class="text-xl font-semibold">Auto-Cutter</h2>
-				<p class="mt-1 text-sm text-muted-foreground">
-					Uses the same <strong class="font-medium text-foreground">reliable segmentation</strong> as the advanced workspace: chapter-aware anchors, semantic two-stage cuts, figure cards, and cleaned boilerplate when your chapter tree is set up.
-				</p>
-			</div>
-			<Button variant="outline" onclick={() => goto(`/tb/auto-cutter/${bookId}`)} class="gap-2">
-				<ExternalLink class="h-4 w-4" />
-				Advanced Auto-Cutter
-			</Button>
-		</div>
-
 		{#if error}
 			<Alert.Root variant="destructive">
 				<AlertTriangle class="h-4 w-4" />
 				<Alert.Description>{error}</Alert.Description>
 			</Alert.Root>
 		{/if}
+
+		<div class="flex justify-end">
+			<Button variant="outline" onclick={() => goto(`/tb/auto-cutter/${bookId}`)} class="gap-2" size="sm">
+				<ExternalLink class="h-3.5 w-3.5" />
+				Advanced workspace
+			</Button>
+		</div>
 
 		<!-- Scope Control -->
 		<Card.Root>
@@ -285,3 +284,4 @@
 		{/if}
 	</div>
 </main>
+</WorkspaceStepFrame>

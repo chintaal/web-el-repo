@@ -104,14 +104,11 @@
 	}
 </script>
 
-<div data-accent="amber" class="mx-auto max-w-4xl px-6 py-10 pb-20">
-	<header class="mb-8 flex items-start justify-between gap-4">
-		<div>
-			<h1 class="font-display text-[1.875rem] font-bold leading-tight tracking-tight text-foreground">Tags</h1>
-			<p class="mt-1 text-sm text-muted-foreground">Categorize TimeTunes entries</p>
-		</div>
+<div class="mx-auto max-w-4xl px-6 py-8 pb-20">
+	<div class="mb-6 flex items-start justify-between gap-4">
+		<p class="text-sm text-muted-foreground">Categorize TimeTunes entries</p>
 		<Button onclick={openCreate}><Plus class="h-4 w-4" />New tag</Button>
-	</header>
+	</div>
 
 	<div class="relative mb-6 max-w-xs">
 		<Search class="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/50" />

@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { apiClient } from '$lib/api/client';
 	import type { TtProject } from '$lib/api/client';
 	import { toast } from '$lib/stores/toast';
@@ -7,6 +6,7 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { Spinner } from '$lib/components/ui/spinner/index.js';
+	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import { cn } from '$lib/utils.js';
@@ -22,27 +22,19 @@
 		'#FF33A8', '#33FFC1', '#9E8866', '#66739E', '#9E6672'
 	];
 
-	let loading = $state(true);
-	let saving = $state(false);
+	let { data } = $props();
+
 	let projects = $state<TtProject[]>([]);
+	let saving = $state(false);
+
+	$effect(() => {
+		projects = data.projects;
+	});
 
 	let showCreate = $state(false);
 	let editingProject = $state<TtProject | null>(null);
 	let deletingProject = $state<TtProject | null>(null);
 	let form = $state({ name: '', description: '', color: COLOR_OPTIONS[0] });
-
-	async function loadProjects() {
-		loading = true;
-		try {
-			projects = await apiClient.listTtProjects();
-		} catch (err) {
-			toast.error(err instanceof Error ? err.message : 'Failed to load projects');
-		} finally {
-			loading = false;
-		}
-	}
-
-	onMount(loadProjects);
 
 	function openCreate() {
 		form = { name: '', description: '', color: COLOR_OPTIONS[Math.floor(Math.random() * COLOR_OPTIONS.length)] };
@@ -115,18 +107,13 @@
 	}
 </script>
 
-<div data-accent="amber" class="mx-auto max-w-4xl px-6 py-10 pb-20">
-	<header class="mb-8 flex items-start justify-between gap-4">
-		<div>
-			<h1 class="font-display text-[1.875rem] font-bold leading-tight tracking-tight text-foreground">Projects</h1>
-			<p class="mt-1 text-sm text-muted-foreground">Group TimeTunes entries by project</p>
-		</div>
+<div class="mx-auto max-w-4xl px-6 py-8 pb-20">
+	<div class="mb-8 flex items-start justify-between gap-4">
+		<p class="text-sm text-muted-foreground">Group TimeTunes entries by project</p>
 		<Button onclick={openCreate}><Plus class="h-4 w-4" />New project</Button>
-	</header>
+	</div>
 
-	{#if loading}
-		<div class="flex items-center justify-center py-20 text-muted-foreground"><Spinner class="h-5 w-5" /></div>
-	{:else if projects.length === 0}
+	{#if projects.length === 0}
 		<div class="flex flex-col items-center py-16 text-center text-muted-foreground">
 			<FolderKanban class="mb-3 h-8 w-8 opacity-40" />
 			<p class="text-sm">No projects yet. Create one to start grouping your time entries.</p>

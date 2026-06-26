@@ -14,7 +14,11 @@
 <div
 	bind:this={ref}
 	data-slot="card"
-	class={cn(cardHoverable, "flex flex-col gap-6 py-6", className)}
+	class={cn(
+		cardHoverable,
+		"flex flex-col gap-6 py-6 border-border/80 transition-[box-shadow,transform,border-color] duration-[var(--duration-base)] ease-[var(--ease-out)]",
+		className
+	)}
 	{...restProps}
 >
 	{@render children?.()}

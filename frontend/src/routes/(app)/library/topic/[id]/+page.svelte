@@ -93,7 +93,7 @@
 			await apiClient.updateTopic(topicId, { name });
 			editingName = false;
 			await load();
-			await loadAreas();
+			await loadAreas({ force: true });
 			toast.success('Topic renamed');
 		} catch (e: unknown) {
 			toast.error(e instanceof Error ? e.message : 'Failed to rename');
@@ -106,7 +106,7 @@
 		try {
 			const areaId = topic?.area_id;
 			await apiClient.deleteTopic(topicId);
-			await loadAreas();
+			await loadAreas({ force: true });
 			if (areaId) goto(`/library/area/${areaId}`);
 			else goto('/library');
 		} catch (e: unknown) {
@@ -140,7 +140,7 @@
 		try {
 			await apiClient.deleteBook(id);
 			await load();
-			await loadAreas();
+			await loadAreas({ force: true });
 			toast.success('Book deleted');
 		} catch (e: unknown) {
 			toast.error(e instanceof Error ? e.message : 'Failed to delete');

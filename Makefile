@@ -1,60 +1,154 @@
-.PHONY: help install up dev dev-build dev-mineru stop build test lint fmt clean postgres-up docker-up docker-down docker-logs migrate db-reset deploy deploy-app-only deploy-backend deploy-frontend deploy-di deploy-dry-run deploy-prod domain env-local env-docker-db env-docker env-prod di-install di-dev di-test di-build update-parsers update-containers update-own-containers check-docker
+# Cogito — development Makefile
+# Run `make` or `make help` to see all targets.
+
+.DEFAULT_GOAL := help
+
+COMPOSE        := docker compose
+COMPOSE_PROD   := docker compose -f docker-compose.yml -f docker-compose.prod.yml
+OWN_SERVICES   := backend document-intelligence frontend anki-svc
+PULL_SERVICES  := postgres fake-gcs docling-serve
+POETRY         := export PATH="$$HOME/.local/bin:$$PATH" && poetry
+
+.PHONY: help \
+	setup setup-local install \
+	env-local env-docker-db env-docker env-prod \
+	up up-d dev dev-d dev-build dev-mineru stop restart restart-% \
+	build-images build-images-nocache rebuild rebuild-nocache \
+	rebuild-backend rebuild-frontend rebuild-di rebuild-anki \
+	update-parsers update-containers update-own-containers pull-images \
+	postgres-up docker-up docker-down docker-logs logs logs-% \
+	ps status urls shell shell-% containers-clean \
+	dev-backend dev-frontend dev-both dev-native \
+	build test test-all test-frontend test-di \
+	lint lint-frontend fmt check-frontend \
+	migrate migrate-create db-reset \
+	di-install di-dev di-test di-build \
+	clean clean-docker nuke \
+	deploy deploy-app-only deploy-prod deploy-backend deploy-frontend deploy-di deploy-dry-run domain \
+	check-docker ensure-env-docker
+
+# ── Help ────────────────────────────────────────────────────────────────────
 
 help:
-	@echo "Available commands:"
+	@echo "Cogito — common commands (run \`make <target>\`)"
 	@echo ""
-	@echo "  Environment switching (5-second context switch):"
-	@echo "    make env-local      Switch to local development"
-	@echo "    make env-docker-db  Docker Postgres + native app"
-	@echo "    make env-docker     Switch to full Docker Compose stack"
-	@echo "    make env-prod       Switch to production (GCP)"
+	@echo "  Quick start"
+	@echo "    make setup            First-time Docker bootstrap (.env + stack + migrate)"
+	@echo "    make setup-local      First-time native bootstrap (Poetry + npm, no Docker app stack)"
+	@echo "    make dev              Rebuild images, start full stack (foreground, attached logs)"
+	@echo "    make up               Start stack without rebuild (fast path)"
+	@echo "    make dev-d            Rebuild + start detached (background)"
+	@echo "    make stop             Stop all containers"
 	@echo ""
-	@echo "  Docker (primary dev workflow):"
-	@echo "    make up             Start full stack without forced rebuild (fast path)"
-	@echo "    make dev            Rebuild images, then start full stack"
-	@echo "    make dev-build      Alias for make dev"
-	@echo "    make dev-mineru     Start stack with optional MinerU profile enabled"
-	@echo "    make update-parsers Pull latest docling-serve image + rebuild mineru-api"
-	@echo "    make update-containers Update all images except docling-serve/mineru-api"
-	@echo "    make update-own-containers Rebuild only containers from this codebase"
-	@echo "    make stop           Stop all Docker containers"
-	@echo "    make postgres-up    Start Docker Postgres only (use with env-docker-db)"
-	@echo "    make docker-up      Start Docker Compose stack (detached)"
-	@echo "    make docker-down    Stop Docker Compose stack"
-	@echo "    make docker-logs    Tail Docker Compose logs"
+	@echo "  Environment"
+	@echo "    make env-local        Local Postgres + native app processes"
+	@echo "    make env-docker-db    Docker Postgres only + native app"
+	@echo "    make env-docker       Full Docker Compose profile (default for make dev/up)"
+	@echo "    make env-prod         Production (GCP) profile"
 	@echo ""
-	@echo "  Native development (optional, requires Poetry + Node):"
-	@echo "    make install        Install backend and frontend dependencies"
-	@echo "    make dev-backend    Start backend dev server natively"
-	@echo "    make dev-frontend   Start frontend dev server natively"
-	@echo "    make build          Build production bundles"
-	@echo "    make test           Run backend tests"
-	@echo "    make lint           Run ruff lint check"
-	@echo "    make fmt            Auto-format with black + ruff fix"
-	@echo "    make migrate        Run Alembic (Docker if .env uses host postgres; else host Poetry)"
-	@echo "    make migrate-create Create a new migration (needs env-local; for docker .env use: docker compose run --rm --entrypoint alembic backend revision --autogenerate -m 'msg')"
-	@echo "    make db-reset       Drop and recreate database, re-run migrations"
+	@echo "  Docker — run / rebuild"
+	@echo "    make build-images         Build all app images (no start)"
+	@echo "    make build-images-nocache Build app images without cache"
+	@echo "    make rebuild              Build app images, then restart stack detached"
+	@echo "    make rebuild-nocache      Same as rebuild, but --no-cache"
+	@echo "    make rebuild-backend      Rebuild + restart backend only"
+	@echo "    make rebuild-frontend     Rebuild + restart frontend only"
+	@echo "    make rebuild-di           Rebuild + restart document-intelligence"
+	@echo "    make rebuild-anki         Rebuild + restart anki-svc"
+	@echo "    make pull-images          Pull third-party images (postgres, fake-gcs, docling-serve)"
+	@echo "    make update-own-containers Rebuild only images built from this repo"
+	@echo "    make update-containers    Pull third-party + rebuild app images (skip parser sidecars)"
+	@echo "    make update-parsers       Pull latest docling-serve; rebuild mineru-api if profile exists"
+	@echo "    make dev-mineru             Start stack with optional MinerU profile (if configured)"
+	@echo "    make postgres-up            Start Postgres container only"
+	@echo "    make prod                   Start production compose override (detached)"
 	@echo ""
-	@echo "  Document Intelligence (separate container/service):"
-	@echo "    make di-install     Install document-intelligence dependencies"
-	@echo "    make di-dev         Run document-intelligence service natively on :8040"
-	@echo "    make di-test        Run document-intelligence tests"
-	@echo "    make di-build       Build document-intelligence Docker image"
+	@echo "  Docker — observe / debug"
+	@echo "    make ps / make status     Container status"
+	@echo "    make docker-logs            Tail all service logs"
+	@echo "    make logs                   Alias for docker-logs"
+	@echo "    make logs-backend           Tail one service (also: frontend, postgres, di, anki-svc, …)"
+	@echo "    make shell-backend          Open a shell in a container (also: postgres, frontend, di, …)"
+	@echo "    make urls                   Print local service URLs"
+	@echo "    make restart                Restart entire stack"
+	@echo "    make containers-clean     Remove stale textbook-* containers (fixes name conflicts)"
 	@echo ""
-	@echo "  GCP Deploy (requires GCP_PROJECT_ID env var):"
-	@echo "    make deploy           Deploy Document Intelligence + backend + frontend + migrations"
-	@echo "    make deploy-app-only  Deploy only DI + backend + frontend code (skip parser sidecars, keep migrations)"
-	@echo "    make deploy-prod      Switch to production env, then deploy full stack"
-	@echo "    make deploy-backend   Deploy backend only (still wires DI URL if DI service exists)"
-	@echo "    make deploy-frontend  Deploy frontend only"
-	@echo "    make deploy-di        Deploy Document Intelligence Cloud Run only"
-	@echo "    make deploy-dry-run   Show what would be deployed"
-	@echo "    make domain           Map custom domains to Cloud Run (see envs/production.env)"
+	@echo "  Native development (Poetry + Node on host)"
+	@echo "    make install              Install backend, DI, anki-svc, and frontend deps"
+	@echo "    make dev-backend            FastAPI on :8039 with reload"
+	@echo "    make dev-frontend           SvelteKit on :5173 with HMR"
+	@echo "    make dev-both               Backend + frontend together (run-both.sh)"
+	@echo "    make di-dev                 Document intelligence on :8040"
 	@echo ""
-	@echo "  Cleanup:"
-	@echo "    make clean          Remove build artifacts"
+	@echo "  Database"
+	@echo "    make migrate              Alembic upgrade head (Docker or host, auto-detected)"
+	@echo "    make migrate-create       New migration (host Poetry; needs env-local)"
+	@echo "    make db-reset             Downgrade to base + upgrade (prompts for confirmation)"
+	@echo ""
+	@echo "  Quality"
+	@echo "    make test                 Backend pytest"
+	@echo "    make test-frontend        Frontend vitest"
+	@echo "    make test-di              Document-intelligence pytest"
+	@echo "    make test-all             All of the above"
+	@echo "    make lint                 Backend ruff"
+	@echo "    make lint-frontend        Frontend design lint"
+	@echo "    make check-frontend       svelte-check + typecheck"
+	@echo "    make fmt                  black + ruff --fix (backend)"
+	@echo "    make build                Production bundles (backend wheel + frontend vite build)"
+	@echo ""
+	@echo "  GCP deploy (requires GCP_PROJECT_ID in production env)"
+	@echo "    make deploy               Full stack deploy"
+	@echo "    make deploy-app-only      App code only (skip parser sidecars)"
+	@echo "    make deploy-prod          Switch to production env, then deploy"
+	@echo "    make deploy-backend       Backend only"
+	@echo "    make deploy-frontend      Frontend only"
+	@echo "    make deploy-di            Document intelligence only"
+	@echo "    make deploy-dry-run       Preview deploy"
+	@echo "    make domain               Map custom domains"
+	@echo ""
+	@echo "  Cleanup"
+	@echo "    make clean                Remove build artifacts and caches"
+	@echo "    make clean-docker         Stop stack + remove dangling build cache"
+	@echo "    make nuke                 Stop stack and DELETE volumes (destructive)"
 
-# ── Environment Switching ───────────────────────────────────────────────────
+# ── Internal helpers ──────────────────────────────────────────────────────────
+
+check-docker:
+	@docker info >/dev/null 2>&1 || (echo "Docker daemon is not reachable. Start Docker and retry." && exit 1)
+
+ensure-env-docker:
+	@[ -f .env ] || ./scripts/switch-env.sh docker
+
+# Resolve friendly names (di, anki, …) to docker compose service names
+define resolve_service
+svc=$*; \
+case $$svc in \
+	di|document-intelligence) svc=document-intelligence ;; \
+	anki|anki-svc) svc=anki-svc ;; \
+	gcs|fake-gcs) svc=fake-gcs ;; \
+	docling|docling-serve) svc=docling-serve ;; \
+esac
+endef
+
+# ── First-time setup ──────────────────────────────────────────────────────────
+
+setup: check-docker
+	@./scripts/setup.sh
+
+setup-local:
+	@./scripts/setup-local.sh
+
+install:
+	@echo "Installing backend dependencies..."
+	@cd backend && $(POETRY) install
+	@echo "Installing document-intelligence dependencies..."
+	@cd document-intelligence && $(POETRY) install --extras parsers
+	@echo "Installing anki-svc dependencies..."
+	@cd anki-svc && $(POETRY) install
+	@echo "Installing frontend dependencies..."
+	@cd frontend && npm install
+
+# ── Environment switching ─────────────────────────────────────────────────────
 
 env-local:
 	@./scripts/switch-env.sh local
@@ -68,10 +162,134 @@ env-docker:
 env-prod:
 	@./scripts/switch-env.sh production
 
-install:
-	@export PATH="$$HOME/.local/bin:$$PATH" && echo "Installing backend dependencies..." && cd backend && poetry install
-	@export PATH="$$HOME/.local/bin:$$PATH" && echo "Installing document-intelligence dependencies..." && cd document-intelligence && poetry install --extras parsers
-	@echo "Installing frontend dependencies..." && cd frontend && npm install
+# ── Docker — start / stop ─────────────────────────────────────────────────────
+
+up: ensure-env-docker check-docker
+	$(COMPOSE) up
+
+up-d: ensure-env-docker check-docker
+	$(COMPOSE) up -d
+
+dev: ensure-env-docker check-docker
+	$(COMPOSE) up --build
+
+dev-build: dev
+
+dev-d: ensure-env-docker check-docker
+	$(COMPOSE) up --build -d
+
+dev-mineru: ensure-env-docker check-docker
+	$(COMPOSE) --profile mineru up --build
+
+stop: check-docker
+	$(COMPOSE) down --remove-orphans
+
+containers-clean: check-docker
+	@echo "Removing stale textbook-* containers…"
+	@docker rm -f $$(docker ps -aq --filter name=^textbook-) 2>/dev/null || true
+	@$(COMPOSE) down --remove-orphans 2>/dev/null || true
+	@echo "Done. Run make up to start fresh."
+
+restart: ensure-env-docker check-docker
+	$(COMPOSE) restart
+
+restart-%: ensure-env-docker check-docker
+	@$(resolve_service); $(COMPOSE) restart $$svc
+
+postgres-up: ensure-env-docker check-docker
+	$(COMPOSE) up -d postgres
+
+docker-up: ensure-env-docker check-docker
+	$(COMPOSE) up -d
+
+docker-down: check-docker
+	$(COMPOSE) down
+
+docker-logs: check-docker
+	$(COMPOSE) logs -f
+
+logs: docker-logs
+
+logs-%: check-docker
+	@$(resolve_service); $(COMPOSE) logs -f $$svc
+
+ps status: check-docker
+	$(COMPOSE) ps
+
+urls:
+	@echo "Local URLs (default ports from envs/docker.env):"
+	@echo "  Frontend     http://localhost:$${FRONTEND_PORT:-5173}"
+	@echo "  Backend      http://localhost:$${BACKEND_PORT:-8039}"
+	@echo "  API docs     http://localhost:$${BACKEND_PORT:-8039}/docs"
+	@echo "  DI service   http://localhost:$${DI_PORT:-8040}"
+	@echo "  Anki svc     http://localhost:$${ANKI_SVC_PORT:-8060}"
+	@echo "  Docling      http://localhost:$${DOCLING_SERVE_PORT:-5001}"
+	@echo "  Fake GCS     http://localhost:4443"
+
+shell: shell-backend
+
+shell-%: check-docker
+	@$(resolve_service); \
+	$(COMPOSE) exec $$svc sh 2>/dev/null || $(COMPOSE) exec $$svc bash
+
+prod: ensure-env-docker check-docker
+	$(COMPOSE_PROD) up -d --build
+
+# ── Docker — build / rebuild images ───────────────────────────────────────────
+
+build-images: ensure-env-docker check-docker
+	$(COMPOSE) build $(OWN_SERVICES)
+
+build-images-nocache: ensure-env-docker check-docker
+	$(COMPOSE) build --no-cache $(OWN_SERVICES)
+
+rebuild: build-images
+	$(COMPOSE) up -d
+
+rebuild-nocache: build-images-nocache
+	$(COMPOSE) up -d
+
+rebuild-backend: ensure-env-docker check-docker
+	$(COMPOSE) build backend && $(COMPOSE) up -d backend
+
+rebuild-frontend: ensure-env-docker check-docker
+	$(COMPOSE) build frontend && $(COMPOSE) up -d frontend
+
+rebuild-di: ensure-env-docker check-docker
+	$(COMPOSE) build document-intelligence && $(COMPOSE) up -d document-intelligence
+
+rebuild-anki: ensure-env-docker check-docker
+	$(COMPOSE) build anki-svc && $(COMPOSE) up -d anki-svc
+
+pull-images: ensure-env-docker check-docker
+	$(COMPOSE) pull $(PULL_SERVICES)
+
+update-parsers: check-docker
+	@echo "Pulling latest docling-serve CPU image…"
+	@$(COMPOSE) pull docling-serve
+	@if $(COMPOSE) config --profiles 2>/dev/null | grep -qx mineru; then \
+		echo "Rebuilding mineru-api with latest mineru package…"; \
+		$(COMPOSE) --profile mineru build --no-cache mineru-api; \
+	else \
+		echo "mineru profile not defined in compose — skipped mineru-api rebuild."; \
+	fi
+	@echo "Done. Restart with: make up-d"
+
+update-containers: check-docker
+	@set -e; \
+	echo "Pulling third-party images: $(PULL_SERVICES)"; \
+	$(COMPOSE) pull $(PULL_SERVICES); \
+	echo "Building local app images: $(OWN_SERVICES)"; \
+	$(COMPOSE) build $(OWN_SERVICES); \
+	echo "Done. Restart with: make up-d"
+
+update-own-containers: check-docker
+	@set -e; \
+	echo "Rebuilding local code services only: $(OWN_SERVICES)"; \
+	$(COMPOSE) build $(OWN_SERVICES); \
+	echo "Done. Restart with: make up-d"
+
+# ── Native development ────────────────────────────────────────────────────────
 
 dev-backend:
 	@export PATH="$$HOME/.local/bin:$$PATH" && ./scripts/run-backend.sh
@@ -79,132 +297,84 @@ dev-backend:
 dev-frontend:
 	@./scripts/run-frontend.sh
 
-# Docker fast path — runs everything without forcing image rebuild.
-up:
-	@[ -f .env ] || ./scripts/switch-env.sh docker
-	docker compose up
+dev-both dev-native:
+	@./scripts/run-both.sh
 
-# Primary dev workflow — rebuild images, then start the full stack.
-dev:
-	@[ -f .env ] || ./scripts/switch-env.sh docker
-	docker compose up --build
-
-# Backward-compatible alias for scripts/docs that still call `make dev-build`.
-dev-build: dev
-
-dev-mineru:
-	@[ -f .env ] || ./scripts/switch-env.sh docker
-	docker compose --profile mineru up --build
-
-stop:
-	docker compose down
+# ── Production bundles (host) ─────────────────────────────────────────────────
 
 build:
-	cd backend && poetry build
+	cd backend && $(POETRY) build
 	cd frontend && npm run build
 
+# ── Tests & lint ──────────────────────────────────────────────────────────────
+
 test:
-	cd backend && poetry run pytest
+	cd backend && $(POETRY) run pytest
+
+test-frontend:
+	cd frontend && npm run test:unit
+
+test-di:
+	cd document-intelligence && $(POETRY) run pytest
+
+test-all: test test-di test-frontend
 
 lint:
-	cd backend && poetry run ruff check .
+	cd backend && $(POETRY) run ruff check .
+
+lint-frontend:
+	cd frontend && npm run lint
+
+check-frontend:
+	cd frontend && npm run check
 
 fmt:
-	cd backend && poetry run ruff check --fix . && poetry run black .
+	cd backend && $(POETRY) run ruff check --fix . && $(POETRY) run black .
 
-clean:
-	rm -rf backend/__pycache__
-	rm -rf backend/.pytest_cache
-	rm -rf backend/dist
-	rm -rf frontend/build
-	rm -rf frontend/.svelte-kit
+# ── Database ──────────────────────────────────────────────────────────────────
 
-
-postgres-up: check-docker
-	@docker compose up -d postgres
-
-docker-up: check-docker
-	docker compose up -d
-
-docker-down: check-docker
-	docker compose down
-
-docker-logs: check-docker
-	docker compose logs -f
-
-# If DATABASE_URL uses the Compose hostname "postgres", only the migrate container
-# (or the Docker network) can resolve it. Host-side Poetry must use env-local
-# (localhost) or you get: could not translate host name "postgres".
 migrate:
 	@if [ -f .env ] && grep -E '^DATABASE_URL=.*@postgres[:/]' .env >/dev/null 2>&1; then \
-		$(MAKE) check-docker && docker compose run --rm migrate; \
+		$(MAKE) check-docker && $(COMPOSE) run --rm migrate; \
 	else \
-		export PATH="$$HOME/.local/bin:$$PATH" && cd backend && poetry run alembic upgrade head; \
+		cd backend && $(POETRY) run alembic upgrade head; \
 	fi
 
 migrate-create:
-	@export PATH="$$HOME/.local/bin:$$PATH" && read -p "Enter migration message: " msg; \
-	cd backend && poetry run alembic revision --autogenerate -m "$$msg"
+	@read -p "Enter migration message: " msg; \
+	cd backend && $(POETRY) run alembic revision --autogenerate -m "$$msg"
 
 db-reset:
-	@echo "⚠️  This will drop and recreate the database."
+	@echo "⚠️  This will drop and recreate the database schema (alembic downgrade base → upgrade head)."
 	@read -p "Continue? (y/N) " confirm; \
 	if [ "$$confirm" = "y" ] || [ "$$confirm" = "Y" ]; then \
-		cd backend && poetry run alembic downgrade base && poetry run alembic upgrade head; \
+		if [ -f .env ] && grep -E '^DATABASE_URL=.*@postgres[:/]' .env >/dev/null 2>&1; then \
+			$(MAKE) check-docker; \
+			$(COMPOSE) exec backend alembic downgrade base; \
+			$(COMPOSE) exec backend alembic upgrade head; \
+		else \
+			cd backend && $(POETRY) run alembic downgrade base && $(POETRY) run alembic upgrade head; \
+		fi; \
 		echo "✅ Database reset complete."; \
 	else \
 		echo "Cancelled."; \
 	fi
 
-# ── Document Intelligence ───────────────────────────────────────────────────
+# ── Document intelligence (native) ────────────────────────────────────────────
 
 di-install:
-	@export PATH="$$HOME/.local/bin:$$PATH" && cd document-intelligence && poetry install
+	@cd document-intelligence && $(POETRY) install --extras parsers
 
 di-dev:
-	@export PATH="$$HOME/.local/bin:$$PATH" && cd document-intelligence && poetry run uvicorn di.main:app --host 0.0.0.0 --port $${DI_PORT:-8040} --reload
+	@cd document-intelligence && $(POETRY) run uvicorn di.main:app --host 0.0.0.0 --port $${DI_PORT:-8040} --reload
 
 di-test:
-	@export PATH="$$HOME/.local/bin:$$PATH" && cd document-intelligence && poetry run pytest
+	@cd document-intelligence && $(POETRY) run pytest
 
 di-build:
-	docker build -t textbook-document-intelligence document-intelligence
+	$(COMPOSE) build document-intelligence
 
-# Pull the latest docling-serve image and rebuild the mineru-api image.
-# Run this whenever new versions of Docling or MinerU are released.
-update-parsers: check-docker
-	@echo "Pulling latest docling-serve CPU image…"
-	docker compose pull docling-serve
-	@echo "Rebuilding mineru-api with latest mineru package (optional profile)…"
-	docker compose --profile mineru build --no-cache mineru-api
-	@echo "Done. Restart with: docker compose up -d"
-
-# Pull/build all Docker Compose services except parser sidecars.
-# Keeps docling-serve/mineru-api pinned while refreshing the rest.
-update-containers: check-docker
-	@set -e; \
-	pull_services="postgres fake-gcs"; \
-	build_services="backend document-intelligence frontend"; \
-	echo "Pulling third-party images (excluding docling-serve/mineru-api): $$pull_services"; \
-	docker compose pull $$pull_services; \
-	echo "Building local app images (excluding docling-serve/mineru-api): $$build_services"; \
-	docker compose build $$build_services; \
-	echo "Done. Restart with: docker compose up -d"
-
-# Rebuild only services that are built from this repository's source code.
-# Does NOT pull/update postgres, fake-gcs, docling-serve, or mineru-api.
-update-own-containers: check-docker
-	@set -e; \
-	build_services="backend document-intelligence frontend anki-svc"; \
-	echo "Rebuilding local code services only: $$build_services"; \
-	docker compose build $$build_services; \
-	echo "Done. Restart with: docker compose up -d"
-
-# Ensure Docker daemon is reachable before running Docker-related targets.
-check-docker:
-	@docker info >/dev/null 2>&1 || (echo "Docker daemon is not reachable. Start Docker and retry." && exit 1)
-
-# ── GCP Deploy ──────────────────────────────────────────────────────────────
+# ── GCP deploy ──────────────────────────────────────────────────────────────────
 
 deploy:
 	./infra/gcp/deploy.sh
@@ -222,11 +392,33 @@ deploy-backend:
 deploy-frontend:
 	./infra/gcp/deploy.sh --frontend-only
 
-deploy-dry-run:
-	./infra/gcp/deploy.sh --dry-run
-
 deploy-di:
 	./infra/gcp/deploy.sh --di-only
 
+deploy-dry-run:
+	./infra/gcp/deploy.sh --dry-run
+
 domain:
 	./infra/gcp/domain.sh
+
+# ── Cleanup ───────────────────────────────────────────────────────────────────
+
+clean:
+	rm -rf backend/__pycache__ backend/.pytest_cache backend/dist
+	rm -rf document-intelligence/**/__pycache__ document-intelligence/.pytest_cache 2>/dev/null || true
+	rm -rf anki-svc/**/__pycache__ 2>/dev/null || true
+	rm -rf frontend/build frontend/.svelte-kit frontend/node_modules/.vite 2>/dev/null || true
+
+clean-docker: check-docker
+	$(COMPOSE) down --remove-orphans
+	docker builder prune -f
+
+nuke: check-docker
+	@echo "⚠️  This stops the stack and DELETES Docker volumes (Postgres data, Anki collections, DI temp)."
+	@read -p "Type 'yes' to confirm: " confirm; \
+	if [ "$$confirm" = "yes" ]; then \
+		$(COMPOSE) down -v --remove-orphans; \
+		echo "✅ Stack stopped and volumes removed."; \
+	else \
+		echo "Cancelled."; \
+	fi

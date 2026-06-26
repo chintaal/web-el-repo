@@ -31,6 +31,7 @@
 	import Send from '@lucide/svelte/icons/send';
 	import Wifi from '@lucide/svelte/icons/wifi';
 	import WifiOff from '@lucide/svelte/icons/wifi-off';
+	import WorkspaceStepFrame from '$lib/tb/components/WorkspaceStepFrame.svelte';
 
 	let { data } = $props<{ data: PageData }>();
 
@@ -131,14 +132,12 @@
 
 </script>
 
-<main class="mx-auto max-w-4xl px-6 py-8">
+<WorkspaceStepFrame
+	title="Ankify & Export"
+	description="Configure deck hierarchy, download .apkg packages, or push directly to Anki."
+>
+<main class="px-6 py-8">
 	<div class="space-y-6">
-		<div>
-			<h2 class="text-xl font-semibold">Anki Builder & Export</h2>
-			<p class="mt-1 text-sm text-muted-foreground">
-				Generate Anki deck packages or push directly to Anki via AnkiConnect.
-			</p>
-		</div>
 
 		<!-- Scope Control -->
 		<Card.Root>
@@ -344,3 +343,4 @@
 		{/if}
 	</div>
 </main>
+</WorkspaceStepFrame>

@@ -26,6 +26,7 @@
 	import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
 	import Layers3 from '@lucide/svelte/icons/layers-3';
 	import Eye from '@lucide/svelte/icons/eye';
+	import WorkspaceStepFrame from '$lib/tb/components/WorkspaceStepFrame.svelte';
 
 	let { data } = $props();
 
@@ -262,15 +263,12 @@
 	}
 </script>
 
-<main class="px-6 py-8">
-	<div class="mx-auto max-w-[1400px] space-y-6">
-		<div>
-			<h2 class="text-xl font-semibold">Chapter Splitter</h2>
-			<p class="mt-1 text-sm text-muted-foreground">
-				Detect structure, define strict inclusion, and preview the exact processing unit that
-				will move through the pipeline.
-			</p>
-		</div>
+<WorkspaceStepFrame
+	title="Chapter Structure"
+	description="Detect headings, define inclusion, and split PDFs into pipeline-ready units."
+>
+	<main class="px-6 py-8">
+	<div class="space-y-6">
 
 		{#if error}
 			<Alert.Root variant="destructive">
@@ -537,7 +535,8 @@
 			</div>
 		{/if}
 	</div>
-</main>
+	</main>
+</WorkspaceStepFrame>
 
 {#snippet treeNode(node: ChapterTreeNode, depth: number)}
 	{@const hasChildren = (node.children?.length ?? 0) > 0}

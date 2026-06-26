@@ -2,15 +2,19 @@
 	import { onMount } from 'svelte';
 	import { apiClient } from '$lib/api/client';
 	import type { TtProject, TtProjectTimeSummary, TtDailyTimeSummary } from '$lib/api/client';
+	import { dateRangeBounds, type TtDateRange } from '$lib/timetunes/dateRange';
 	import { toast } from '$lib/stores/toast';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Spinner } from '$lib/components/ui/spinner/index.js';
-	import { cn } from '$lib/utils.js';
+	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
+	import ActivityHeatmap from '$lib/timetunes/components/ActivityHeatmap.svelte';
+	import TrackingStreak from '$lib/timetunes/components/TrackingStreak.svelte';
 
-	let loading = $state(true);
+	let { data } = $props();
+
 	let projects = $state<TtProject[]>([]);
 	let selectedProjectIds = $state<string[]>([]);
-	let selectedDateRange = $state<'today' | 'yesterday' | 'week' | 'month'>('week');
+	let selectedDateRange = $state<TtDateRange>('week');
+	let reportLoading = $state(false);
 
 	let totalMinutes = $state(0);
 	let byProject = $state<TtProjectTimeSummary[]>([]);
@@ -22,37 +26,13 @@
 	let pieChart: any;
 	let ChartJs: any;
 
-	function dateRangeBounds(range: typeof selectedDateRange): { start: Date; end: Date } {
-		const now = new Date();
-		if (range === 'today') {
-			const start = new Date(now);
-			start.setHours(0, 0, 0, 0);
-			const end = new Date(now);
-			end.setHours(23, 59, 59, 999);
-			return { start, end };
-		}
-		if (range === 'yesterday') {
-			const start = new Date(now);
-			start.setDate(now.getDate() - 1);
-			start.setHours(0, 0, 0, 0);
-			const end = new Date(start);
-			end.setHours(23, 59, 59, 999);
-			return { start, end };
-		}
-		if (range === 'month') {
-			const start = new Date(now.getFullYear(), now.getMonth(), 1);
-			const end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
-			return { start, end };
-		}
-		// week — Sunday through Saturday
-		const start = new Date(now);
-		start.setDate(now.getDate() - now.getDay());
-		start.setHours(0, 0, 0, 0);
-		const end = new Date(start);
-		end.setDate(start.getDate() + 6);
-		end.setHours(23, 59, 59, 999);
-		return { start, end };
-	}
+	$effect(() => {
+		projects = data.projects;
+		selectedProjectIds = data.projects.map((p) => p.id);
+		totalMinutes = data.totalMinutes;
+		byProject = data.byProject;
+		byDay = data.byDay;
+	});
 
 	function formatMinutes(minutes: number): string {
 		const h = Math.floor(minutes / 60);
@@ -69,7 +49,7 @@
 	let filteredByProject = $derived(byProject.filter((p) => selectedProjectIds.includes(p.project_id)));
 
 	async function loadReport() {
-		loading = true;
+		reportLoading = true;
 		try {
 			const startIso = startDate.toISOString();
 			const endIso = endDate.toISOString();
@@ -84,22 +64,13 @@
 		} catch (err) {
 			toast.error(err instanceof Error ? err.message : 'Failed to load report');
 		} finally {
-			loading = false;
+			reportLoading = false;
 		}
 	}
 
-	onMount(() => {
-		(async () => {
-			try {
-				projects = await apiClient.listTtProjects();
-				selectedProjectIds = projects.map((p) => p.id);
-			} catch (err) {
-				toast.error(err instanceof Error ? err.message : 'Failed to load projects');
-			}
-			const chartModule = await import('chart.js/auto');
-			ChartJs = chartModule.default;
-			await loadReport();
-		})();
+	onMount(async () => {
+		const chartModule = await import('chart.js/auto');
+		ChartJs = chartModule.default;
 
 		return () => {
 			barChart?.destroy();
@@ -109,6 +80,8 @@
 
 	$effect(() => {
 		void selectedDateRange;
+		void startDate.getTime();
+		void endDate.getTime();
 		loadReport();
 	});
 
@@ -117,7 +90,7 @@
 	}
 
 	$effect(() => {
-		if (!ChartJs || loading) return;
+		if (!ChartJs || reportLoading) return;
 		barChart?.destroy();
 		pieChart?.destroy();
 
@@ -145,15 +118,15 @@
 		}
 
 		if (pieChartCanvas) {
-			const data = filteredByProject.filter((p) => p.total_duration_minutes > 0);
+			const chartData = filteredByProject.filter((p) => p.total_duration_minutes > 0);
 			pieChart = new ChartJs(pieChartCanvas, {
 				type: 'doughnut',
 				data: {
-					labels: data.map((p) => p.project_name),
+					labels: chartData.map((p) => p.project_name),
 					datasets: [
 						{
-							data: data.map((p) => p.total_duration_minutes / 60),
-							backgroundColor: data.map((p) => colorFor(p.project_id)),
+							data: chartData.map((p) => p.total_duration_minutes / 60),
+							backgroundColor: chartData.map((p) => colorFor(p.project_id)),
 							borderWidth: 1
 						}
 					]
@@ -161,6 +134,75 @@
 				options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
 			});
 		}
+	});
+
+	function computeStreakStats(dayMinutes: Map<string, number>) {
+		let currentStreak = 0;
+		let longestStreak = 0;
+		let run = 0;
+
+		const cursor = new Date();
+		cursor.setHours(0, 0, 0, 0);
+
+		for (let i = 0; i < 365; i++) {
+			const key = cursor.toLocaleDateString();
+			if ((dayMinutes.get(key) ?? 0) > 0) {
+				currentStreak++;
+			} else if (i > 0) {
+				break;
+			}
+			cursor.setDate(cursor.getDate() - 1);
+		}
+
+		const allDates = [...dayMinutes.entries()]
+			.filter(([, minutes]) => minutes > 0)
+			.map(([key]) => new Date(key))
+			.sort((a, b) => a.getTime() - b.getTime());
+
+		for (let i = 0; i < allDates.length; i++) {
+			run = 1;
+			for (let j = i + 1; j < allDates.length; j++) {
+				const diff = (allDates[j].getTime() - allDates[j - 1].getTime()) / 86400000;
+				if (diff === 1) run++;
+				else break;
+			}
+			longestStreak = Math.max(longestStreak, run);
+		}
+
+		const monthStart = new Date();
+		monthStart.setDate(1);
+		monthStart.setHours(0, 0, 0, 0);
+		let activeDaysThisMonth = 0;
+		for (const [key, minutes] of dayMinutes) {
+			const d = new Date(key);
+			if (d >= monthStart && minutes > 0) activeDaysThisMonth++;
+		}
+
+		return { currentStreak, longestStreak, activeDaysThisMonth };
+	}
+
+	let heatmapDays = $derived.by(() => {
+		const days: { date: Date; minutes: number }[] = [];
+		const dayMap = new Map<string, number>();
+		for (const d of byDay) {
+			dayMap.set(new Date(d.date).toLocaleDateString(), d.total_duration_minutes ?? 0);
+		}
+		for (let i = 27; i >= 0; i--) {
+			const date = new Date();
+			date.setDate(date.getDate() - i);
+			date.setHours(0, 0, 0, 0);
+			const key = date.toLocaleDateString();
+			days.push({ date, minutes: dayMap.get(key) ?? 0 });
+		}
+		return days;
+	});
+
+	let streakStats = $derived.by(() => {
+		const dayMap = new Map<string, number>();
+		for (const d of byDay) {
+			dayMap.set(new Date(d.date).toLocaleDateString(), d.total_duration_minutes ?? 0);
+		}
+		return computeStreakStats(dayMap);
 	});
 
 	function toggleProject(projectId: string) {
@@ -172,11 +214,12 @@
 	}
 </script>
 
-<div data-accent="amber" class="mx-auto max-w-5xl px-6 py-10 pb-20">
+<div class="mx-auto max-w-5xl px-6 py-8 pb-20">
 	<header class="mb-6 flex flex-wrap items-start justify-between gap-4">
 		<div>
-			<h1 class="font-display text-[1.875rem] font-bold leading-tight tracking-tight text-foreground">Reports</h1>
-			<p class="mt-1 text-sm text-muted-foreground">{formatDate(startDate)} – {formatDate(endDate)} · {formatMinutes(totalMinutes)} tracked</p>
+			<p class="text-sm text-muted-foreground">
+				{formatDate(startDate)} – {formatDate(endDate)} · {formatMinutes(totalMinutes)} tracked
+			</p>
 		</div>
 		<select
 			bind:value={selectedDateRange}
@@ -202,9 +245,30 @@
 		{/each}
 	</div>
 
-	{#if loading}
-		<div class="flex items-center justify-center py-20 text-muted-foreground"><Spinner class="h-5 w-5" /></div>
+	{#if reportLoading}
+		<section class="mb-8 space-y-4" aria-busy="true" aria-label="Loading report data">
+			<Skeleton class="h-28 w-full rounded-xl" />
+			<Skeleton class="h-48 w-full rounded-xl" />
+		</section>
+		<div class="mb-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+			<Skeleton class="h-80 rounded-xl" />
+			<Skeleton class="h-80 rounded-xl" />
+		</div>
+		<Skeleton class="h-48 w-full rounded-xl" />
 	{:else}
+		<section class="mb-8 space-y-4">
+			<TrackingStreak
+				currentStreak={streakStats.currentStreak}
+				longestStreak={streakStats.longestStreak}
+				activeDaysThisMonth={streakStats.activeDaysThisMonth}
+			/>
+			<div class="rounded-xl border border-border bg-card p-6 shadow-[var(--shadow-xs)]">
+				<h2 class="mb-1 text-sm font-semibold text-foreground">Activity heatmap</h2>
+				<p class="mb-4 text-xs text-muted-foreground">Last 28 days of tracked time</p>
+				<ActivityHeatmap days={heatmapDays} />
+			</div>
+		</section>
+
 		<div class="mb-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
 			<section class="rounded-xl border border-border bg-card p-6 shadow-[var(--shadow-xs)]">
 				<h2 class="mb-4 text-sm font-semibold text-foreground">Time per day</h2>

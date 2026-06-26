@@ -13,6 +13,15 @@
 	import Scissors from '@lucide/svelte/icons/scissors';
 	import PackageOpen from '@lucide/svelte/icons/package-open';
 	import ArchiveIcon from '@lucide/svelte/icons/archive';
+	import {
+		Empty,
+		EmptyHeader,
+		EmptyMedia,
+		EmptyTitle,
+		EmptyDescription
+	} from '$lib/components/ui/empty/index.js';
+	import { a11y } from '$lib/design/motion';
+	import { cn } from '$lib/utils.js';
 
 	let { data } = $props();
 
@@ -190,11 +199,15 @@
 		<!-- Chapter list scroll area -->
 		<div class="min-h-0 flex-1 overflow-y-auto">
 			{#if flatChapters.length === 0}
-				<div class="flex flex-col items-center gap-2 px-4 py-12 text-center">
-					<PackageOpen class="h-8 w-8 text-muted-foreground/40" />
-					<p class="text-sm text-muted-foreground">No chapters detected yet.</p>
-					<p class="text-xs text-muted-foreground">Use the Splitter tab to detect chapters first.</p>
-				</div>
+				<Empty class="px-4 py-12">
+					<EmptyHeader>
+						<EmptyMedia variant="icon">
+							<PackageOpen class="h-5 w-5" />
+						</EmptyMedia>
+						<EmptyTitle>No chapters detected yet</EmptyTitle>
+						<EmptyDescription>Use the Splitter tab to detect chapters first.</EmptyDescription>
+					</EmptyHeader>
+				</Empty>
 			{:else}
 				{#each flatChapters as chapter (chapter.id)}
 					{@const isSelected = chapter.id === selectedChapterId}
@@ -203,12 +216,20 @@
 					<!-- svelte-ignore a11y_interactive_supports_focus -->
 					<div
 						role="option"
+						tabindex="0"
 						aria-selected={isSelected}
-						class="group flex w-full cursor-pointer flex-col gap-1 border-b px-4 py-3 text-left transition-colors hover:bg-accent/50 {isSelected
-							? 'bg-accent'
-							: ''}"
+						class={cn(
+							'group flex w-full cursor-pointer flex-col gap-1 border-b px-4 py-3 text-left transition-colors hover:bg-accent/50',
+							isSelected ? 'bg-accent' : '',
+							a11y.focusRing
+						)}
 						onclick={() => (selectedChapterId = chapter.id)}
-						onkeydown={(e) => e.key === 'Enter' && (selectedChapterId = chapter.id)}
+						onkeydown={(e) => {
+							if (e.key === 'Enter' || e.key === ' ') {
+								e.preventDefault();
+								selectedChapterId = chapter.id;
+							}
+						}}
 					>
 						<!-- Title row -->
 						<div class="flex items-start gap-2">
@@ -263,13 +284,15 @@
 	<!-- Right: PDF preview -->
 	<div class="flex min-w-0 flex-1 flex-col bg-muted/10">
 		{#if selectedChapter === null}
-			<div class="flex h-full flex-col items-center justify-center gap-3 text-center">
-				<FileText class="h-12 w-12 text-muted-foreground/30" />
-				<div>
-					<p class="text-sm font-medium text-muted-foreground">Select a section to preview</p>
-					<p class="text-xs text-muted-foreground/70">Click any chapter on the left</p>
-				</div>
-			</div>
+			<Empty class="h-full">
+				<EmptyHeader>
+					<EmptyMedia variant="icon">
+						<FileText class="h-5 w-5" />
+					</EmptyMedia>
+					<EmptyTitle>Select a section to preview</EmptyTitle>
+					<EmptyDescription>Choose any chapter from the list on the left.</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
 		{:else}
 			<!-- Preview header -->
 			<div class="flex items-center gap-3 border-b bg-background/80 px-5 py-3 backdrop-blur">
@@ -302,9 +325,14 @@
 			{#if previewPageNumbers.length > 1}
 				<div class="flex items-center justify-center gap-3 border-b bg-background/60 px-4 py-2">
 					<button
-						class="flex h-7 w-7 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent disabled:opacity-40"
+						type="button"
+						class={cn(
+							'flex h-7 w-7 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent disabled:opacity-40',
+							a11y.focusRing
+						)}
 						onclick={() => (previewPage = Math.max(0, previewPage - 1))}
 						disabled={previewPage === 0}
+						aria-label="Previous page"
 					>
 						<ChevronLeft class="h-4 w-4" />
 					</button>
@@ -312,9 +340,14 @@
 						Page {currentPageNumber} of book &middot; {previewPage + 1}/{previewPageNumbers.length} in section
 					</span>
 					<button
-						class="flex h-7 w-7 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent disabled:opacity-40"
+						type="button"
+						class={cn(
+							'flex h-7 w-7 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent disabled:opacity-40',
+							a11y.focusRing
+						)}
 						onclick={() => (previewPage = Math.min(previewPageNumbers.length - 1, previewPage + 1))}
 						disabled={previewPage === previewPageNumbers.length - 1}
+						aria-label="Next page"
 					>
 						<ChevronRight class="h-4 w-4" />
 					</button>

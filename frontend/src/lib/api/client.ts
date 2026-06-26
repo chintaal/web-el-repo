@@ -1573,6 +1573,27 @@ export class APIClient {
 		if (!response.ok) throw new Error('Failed to fetch time-by-day summary');
 		return response.json();
 	}
+
+	/** Fire-and-forget Core Web Vitals beacon (production only; dev logs to console). */
+	async reportWebVital(payload: {
+		name: string;
+		value: number;
+		rating: string;
+		id: string;
+		navigationType?: string;
+		path?: string;
+	}): Promise<void> {
+		try {
+			await fetch(`${this.baseURL}/api/metrics/web-vitals`, {
+				method: 'POST',
+				headers: await this.authHeadersAsync({ 'Content-Type': 'application/json' }),
+				body: JSON.stringify(payload),
+				keepalive: true
+			});
+		} catch {
+			// Metrics must not break the app.
+		}
+	}
 }
 
 /**

@@ -13,11 +13,11 @@
 
 export const transition = {
 	/** 150ms — micro interactions: icon colour, border colour */
-	fast: 'transition-all duration-[var(--transition-fast,150ms)]',
+	fast: 'transition-[color,background-color,opacity,transform,box-shadow] duration-[var(--transition-fast,150ms)]',
 	/** 200ms — standard: background, opacity, scale */
-	base: 'transition-all duration-[var(--transition-base,200ms)]',
+	base: 'transition-[color,background-color,opacity,transform,box-shadow] duration-[var(--transition-base,200ms)]',
 	/** 300ms — emphasis: shadow lift, slide-in panels */
-	smooth: 'transition-all duration-[var(--transition-smooth,300ms)]',
+	smooth: 'transition-[color,background-color,opacity,transform,box-shadow] duration-[var(--transition-smooth,300ms)]',
 	/** Shadow only — for card hover */
 	shadow: 'transition-shadow duration-200'
 } as const;

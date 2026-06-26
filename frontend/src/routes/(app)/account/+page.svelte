@@ -6,6 +6,7 @@
 	import { authStore, signOut } from '$lib/stores/auth';
 	import { userProfile } from '$lib/stores/userProfile';
 	import { plan, isPro } from '$lib/stores/plan';
+	import { cn } from '$lib/utils.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
@@ -14,6 +15,9 @@
 	import * as Card from '$lib/components/ui/card/index.js';
 	import { toast } from '$lib/stores/toast';
 	import { Badge } from '$lib/components/ui/badge/index.js';
+	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
+	import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from '$lib/components/ui/empty/index.js';
+	import { a11y, handleTabKeydown } from '$lib/design/motion';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import User from '@lucide/svelte/icons/user';
 	import Lock from '@lucide/svelte/icons/lock';
@@ -35,6 +39,14 @@
 
 	// Sign out
 	let signingOut = $state(false);
+
+	const tabs = ['profile', 'password', 'plan'] as const;
+
+	function onTabKeydown(e: KeyboardEvent) {
+		handleTabKeydown(e, tabs, activeTab, (t) => {
+			activeTab = t as Tab;
+		});
+	}
 
 	async function handleSignOut() {
 		if (signingOut) return;
@@ -101,14 +113,27 @@
 	</div>
 
 	<!-- Tab nav -->
-	<div class="mb-6 flex gap-1 border-b">
+	<div class="mb-6 flex gap-1 border-b" role="tablist" aria-label="Account settings">
 		{#each ([['profile', User, 'Profile'], ['password', Lock, 'Password'], ['plan', Crown, 'Plan']] as const) as [tab, Icon, label]}
 			<button
-				class="flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium transition-colors
-					{activeTab === tab
+				type="button"
+				role="tab"
+				data-tab={tab}
+				id="tab-{tab}"
+				aria-selected={activeTab === tab}
+				aria-controls="panel-{tab}"
+				tabindex={activeTab === tab ? 0 : -1}
+				class={cn(
+					'flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium transition-colors',
+					activeTab === tab
 						? 'border-foreground text-foreground'
-						: 'border-transparent text-muted-foreground hover:text-foreground'}"
-				onclick={() => { activeTab = tab; }}
+						: 'border-transparent text-muted-foreground hover:text-foreground',
+					a11y.focusRing
+				)}
+				onclick={() => {
+					activeTab = tab;
+				}}
+				onkeydown={onTabKeydown}
 			>
 				<Icon class="h-4 w-4" />
 				{label}
@@ -118,6 +143,7 @@
 
 	<!-- ── Profile tab ─────────────────────────────────────────────────── -->
 	{#if activeTab === 'profile'}
+		<div role="tabpanel" id="panel-profile" aria-labelledby="tab-profile">
 		<Card.Root>
 			<Card.Header>
 				<Card.Title>Profile</Card.Title>
@@ -137,14 +163,27 @@
 						<Label>User ID</Label>
 						<p class="font-mono text-xs text-muted-foreground">{$userProfile.id}</p>
 					</div>
+				{:else if $authStore.loading}
+					<div class="space-y-4">
+						<Skeleton class="h-4 w-32" />
+						<Skeleton class="h-4 w-48" />
+						<Skeleton class="h-4 w-64" />
+					</div>
 				{:else}
-					<p class="text-sm text-muted-foreground">Not signed in</p>
+					<Empty class="py-6">
+						<EmptyHeader>
+							<EmptyTitle>Not signed in</EmptyTitle>
+							<EmptyDescription>Sign in to view your profile details.</EmptyDescription>
+						</EmptyHeader>
+					</Empty>
 				{/if}
 			</Card.Content>
 		</Card.Root>
+		</div>
 
 	<!-- ── Password tab ────────────────────────────────────────────────── -->
 	{:else if activeTab === 'password'}
+		<div role="tabpanel" id="panel-password" aria-labelledby="tab-password">
 		<Card.Root>
 			<Card.Header>
 				<Card.Title>Change password</Card.Title>
@@ -190,9 +229,11 @@
 				</form>
 			</Card.Content>
 		</Card.Root>
+		</div>
 
 	<!-- ── Plan tab ────────────────────────────────────────────────────── -->
 	{:else}
+		<div role="tabpanel" id="panel-plan" aria-labelledby="tab-plan">
 		<Card.Root>
 			<Card.Header>
 				<Card.Title class="flex items-center gap-2">
@@ -235,5 +276,6 @@
 				{/if}
 			</Card.Content>
 		</Card.Root>
+		</div>
 	{/if}
 </div>

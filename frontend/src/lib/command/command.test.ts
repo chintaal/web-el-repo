@@ -123,4 +123,22 @@ describe('CommandRegistry', () => {
 		commands.toggle();
 		expect(commands.open).toBe(false);
 	});
+
+	it('tracks recent commands by last-run timestamp', async () => {
+		registerTest({ id: 'test.recent.a', title: 'A', run: vi.fn() });
+		registerTest({ id: 'test.recent.b', title: 'B', run: vi.fn() });
+
+		commands.run('test.recent.a');
+		await new Promise((r) => setTimeout(r, 2));
+		commands.run('test.recent.b');
+
+		const ids = commands.recent.map((c) => c.id);
+		expect(ids[0]).toBe('test.recent.b');
+		expect(ids).toContain('test.recent.a');
+	});
+
+	it('exposes pinned quick actions', () => {
+		expect(commands.quickActions.some((c) => c.id === 'action.timetunes.start-timer')).toBe(true);
+		expect(commands.quickActions.some((c) => c.id === 'action.habitforge.new-habit')).toBe(true);
+	});
 });
