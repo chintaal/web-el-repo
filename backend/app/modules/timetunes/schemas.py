@@ -60,6 +60,9 @@ class TimeEntryBase(BaseModel):
     duration: Optional[float] = None  # In minutes
     is_running: Optional[bool] = False
     project_id: Optional[str] = None
+    # Optional link into the library's content graph — attributes this
+    # session to a Topic without requiring one.
+    topic_id: Optional[int] = None
 
 
 class TimeEntryCreate(TimeEntryBase):
@@ -73,6 +76,7 @@ class TimeEntryUpdate(BaseModel):
     duration: Optional[float] = None
     is_running: Optional[bool] = None
     project_id: Optional[str] = None
+    topic_id: Optional[int] = None
     tag_ids: Optional[List[str]] = None
 
 

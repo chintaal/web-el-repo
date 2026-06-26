@@ -9,15 +9,12 @@
 	import ChapterManagerModal from '$lib/tb/components/ChapterManagerModal.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
-	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Scissors from '@lucide/svelte/icons/scissors';
-	import Layers from '@lucide/svelte/icons/layers';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Zap from '@lucide/svelte/icons/zap';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
-	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Package from '@lucide/svelte/icons/package';
 	import Files from '@lucide/svelte/icons/files';
 	import Network from '@lucide/svelte/icons/network';
@@ -55,7 +52,7 @@
 		} catch (err) {
 			const msg = err instanceof Error ? err.message : 'Failed to load book workspace';
 			toast.error(msg);
-			goto('/', { replaceState: true });
+			goto('/library', { replaceState: true });
 		} finally {
 			hydratingWorkspace = false;
 		}
@@ -81,7 +78,7 @@
 			await apiClient.deleteBook(bookId);
 			toast.success('Book deleted');
 			deleteBookOpen = false;
-			await goto('/');
+			await goto('/library');
 		} catch (error) {
 			toast.error(error instanceof Error ? error.message : 'Failed to delete book');
 		} finally {
@@ -108,12 +105,6 @@
 		<header class="shell-header sticky top-0 z-20">
 			<!-- Top bar: book title + actions -->
 			<div class="flex items-center gap-3 px-5 py-2.5">
-				<button
-					class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-					onclick={() => goto('/')}
-				>
-					<ArrowLeft class="h-4 w-4" />
-				</button>
 				<div class="min-w-0 flex-1">
 					<h1 class="truncate text-[15px] font-semibold tracking-tight">
 						{$workspace.book?.title ?? 'Book'}
@@ -139,24 +130,6 @@
 							<MoreHorizontal class="h-3.5 w-3.5" />
 						</summary>
 						<div class="absolute right-0 top-full z-30 mt-1.5 min-w-52 rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-lg">
-							<button
-								class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-accent"
-								onclick={() => goto(`/tb/pdf-cutter/${bookId}`)}
-							>
-								<ExternalLink class="h-3.5 w-3.5 text-muted-foreground" />Standalone Manual Cutter
-							</button>
-							<button
-								class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-accent"
-								onclick={() => goto(`/tb/auto-cutter/${bookId}`)}
-							>
-								<ExternalLink class="h-3.5 w-3.5 text-muted-foreground" />Advanced Auto-Cutter
-							</button>
-							<button
-								class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-accent"
-								onclick={() => goto(`/tb/ankify/${bookId}`)}
-							>
-								<Layers class="h-3.5 w-3.5 text-muted-foreground" />Legacy Ankify View
-							</button>
 							<button
 								class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-accent"
 								onclick={() => { showChapterManager = true; }}

@@ -29,7 +29,9 @@ import type {
 	CVUploadExamplesResponse, CVAcceptCutItem, CVAcceptResponse,
 	CutBatchUpdateItem, Card,
 	KnowledgeTree, DraftCutsResponse, DeckPrefs, DeckPlan,
-	HeadingExample, AiFrontsResponse
+	HeadingExample, AiFrontsResponse,
+	TtTag, TtProject, TtTimeEntry, TtTimeEntryInput,
+	TtTimeSummary, TtProjectTimeSummary, TtTagTimeSummary, TtDailyTimeSummary
 } from './types';
 
 /** Frontend -> backend base URL. Must be set via VITE_API_URL environment variable. */
@@ -1408,6 +1410,167 @@ export class APIClient {
 	}> {
 		const response = await this.apiFetch(`${this.baseURL}/tb/chapters/${chapterId}/workspace-summary`, { headers: await this.authHeadersAsync() });
 		if (!response.ok) throw new Error('Failed to fetch workspace summary');
+		return response.json();
+	}
+
+	// ---------------------------------------------------------------------------
+	// TimeTunes API
+	// Time tracking: entries, projects, tags, and analytics.
+	// ---------------------------------------------------------------------------
+
+	async createTimeEntry(data: TtTimeEntryInput): Promise<TtTimeEntry> {
+		const response = await this.apiFetch(`${this.baseURL}/api/timetunes/time-entries/`, {
+			method: 'POST',
+			headers: await this.authHeadersAsync({ 'Content-Type': 'application/json' }),
+			body: JSON.stringify(data)
+		});
+		if (!response.ok) throw new Error('Failed to create time entry');
+		return response.json();
+	}
+
+	async listTimeEntries(params?: {
+		startDate?: string;
+		endDate?: string;
+		projectId?: string;
+		tagId?: string;
+		skip?: number;
+		limit?: number;
+	}): Promise<TtTimeEntry[]> {
+		const qs = new URLSearchParams();
+		if (params?.startDate) qs.set('start_date', params.startDate);
+		if (params?.endDate) qs.set('end_date', params.endDate);
+		if (params?.projectId) qs.set('project_id', params.projectId);
+		if (params?.tagId) qs.set('tag_id', params.tagId);
+		if (params?.skip != null) qs.set('skip', String(params.skip));
+		if (params?.limit != null) qs.set('limit', String(params.limit));
+		const query = qs.toString() ? `?${qs.toString()}` : '';
+		const response = await this.apiFetch(`${this.baseURL}/api/timetunes/time-entries/${query}`, { headers: await this.authHeadersAsync() });
+		if (!response.ok) throw new Error('Failed to fetch time entries');
+		return response.json();
+	}
+
+	async getTimeEntry(timeEntryId: string): Promise<TtTimeEntry> {
+		const response = await this.apiFetch(`${this.baseURL}/api/timetunes/time-entries/${timeEntryId}`, { headers: await this.authHeadersAsync() });
+		if (!response.ok) throw new Error('Failed to fetch time entry');
+		return response.json();
+	}
+
+	async updateTimeEntry(timeEntryId: string, updates: Partial<TtTimeEntryInput>): Promise<TtTimeEntry> {
+		const response = await this.apiFetch(`${this.baseURL}/api/timetunes/time-entries/${timeEntryId}`, {
+			method: 'PUT',
+			headers: await this.authHeadersAsync({ 'Content-Type': 'application/json' }),
+			body: JSON.stringify(updates)
+		});
+		if (!response.ok) throw new Error('Failed to update time entry');
+		return response.json();
+	}
+
+	async deleteTimeEntry(timeEntryId: string): Promise<void> {
+		const response = await this.apiFetch(`${this.baseURL}/api/timetunes/time-entries/${timeEntryId}`, { method: 'DELETE', headers: await this.authHeadersAsync() });
+		if (!response.ok) throw new Error('Failed to delete time entry');
+	}
+
+	async createTtProject(data: { name: string; description?: string; color?: string; is_archived?: boolean }): Promise<TtProject> {
+		const response = await this.apiFetch(`${this.baseURL}/api/timetunes/projects/`, {
+			method: 'POST',
+			headers: await this.authHeadersAsync({ 'Content-Type': 'application/json' }),
+			body: JSON.stringify(data)
+		});
+		if (!response.ok) throw new Error('Failed to create project');
+		return response.json();
+	}
+
+	async listTtProjects(): Promise<TtProject[]> {
+		const response = await this.apiFetch(`${this.baseURL}/api/timetunes/projects/`, { headers: await this.authHeadersAsync() });
+		if (!response.ok) throw new Error('Failed to fetch projects');
+		return response.json();
+	}
+
+	async updateTtProject(projectId: string, updates: { name?: string; description?: string; color?: string; is_archived?: boolean }): Promise<TtProject> {
+		const response = await this.apiFetch(`${this.baseURL}/api/timetunes/projects/${projectId}`, {
+			method: 'PUT',
+			headers: await this.authHeadersAsync({ 'Content-Type': 'application/json' }),
+			body: JSON.stringify(updates)
+		});
+		if (!response.ok) throw new Error('Failed to update project');
+		return response.json();
+	}
+
+	async deleteTtProject(projectId: string): Promise<void> {
+		const response = await this.apiFetch(`${this.baseURL}/api/timetunes/projects/${projectId}`, { method: 'DELETE', headers: await this.authHeadersAsync() });
+		if (!response.ok) throw new Error('Failed to delete project');
+	}
+
+	async createTtTag(data: { name: string; color?: string }): Promise<TtTag> {
+		const response = await this.apiFetch(`${this.baseURL}/api/timetunes/tags/`, {
+			method: 'POST',
+			headers: await this.authHeadersAsync({ 'Content-Type': 'application/json' }),
+			body: JSON.stringify(data)
+		});
+		if (!response.ok) throw new Error('Failed to create tag');
+		return response.json();
+	}
+
+	async listTtTags(): Promise<TtTag[]> {
+		const response = await this.apiFetch(`${this.baseURL}/api/timetunes/tags/`, { headers: await this.authHeadersAsync() });
+		if (!response.ok) throw new Error('Failed to fetch tags');
+		return response.json();
+	}
+
+	async updateTtTag(tagId: string, updates: { name?: string; color?: string }): Promise<TtTag> {
+		const response = await this.apiFetch(`${this.baseURL}/api/timetunes/tags/${tagId}`, {
+			method: 'PUT',
+			headers: await this.authHeadersAsync({ 'Content-Type': 'application/json' }),
+			body: JSON.stringify(updates)
+		});
+		if (!response.ok) throw new Error('Failed to update tag');
+		return response.json();
+	}
+
+	async deleteTtTag(tagId: string): Promise<void> {
+		const response = await this.apiFetch(`${this.baseURL}/api/timetunes/tags/${tagId}`, { method: 'DELETE', headers: await this.authHeadersAsync() });
+		if (!response.ok) throw new Error('Failed to delete tag');
+	}
+
+	async getTtTimeSummary(params?: { startDate?: string; endDate?: string; projectId?: string }): Promise<TtTimeSummary> {
+		const qs = new URLSearchParams();
+		if (params?.startDate) qs.set('start_date', params.startDate);
+		if (params?.endDate) qs.set('end_date', params.endDate);
+		if (params?.projectId) qs.set('project_id', params.projectId);
+		const query = qs.toString() ? `?${qs.toString()}` : '';
+		const response = await this.apiFetch(`${this.baseURL}/api/timetunes/analytics/summary${query}`, { headers: await this.authHeadersAsync() });
+		if (!response.ok) throw new Error('Failed to fetch time summary');
+		return response.json();
+	}
+
+	async getTtTimeByProject(params?: { startDate?: string; endDate?: string }): Promise<TtProjectTimeSummary[]> {
+		const qs = new URLSearchParams();
+		if (params?.startDate) qs.set('start_date', params.startDate);
+		if (params?.endDate) qs.set('end_date', params.endDate);
+		const query = qs.toString() ? `?${qs.toString()}` : '';
+		const response = await this.apiFetch(`${this.baseURL}/api/timetunes/analytics/by-project${query}`, { headers: await this.authHeadersAsync() });
+		if (!response.ok) throw new Error('Failed to fetch time-by-project summary');
+		return response.json();
+	}
+
+	async getTtTimeByTag(params?: { startDate?: string; endDate?: string }): Promise<TtTagTimeSummary[]> {
+		const qs = new URLSearchParams();
+		if (params?.startDate) qs.set('start_date', params.startDate);
+		if (params?.endDate) qs.set('end_date', params.endDate);
+		const query = qs.toString() ? `?${qs.toString()}` : '';
+		const response = await this.apiFetch(`${this.baseURL}/api/timetunes/analytics/by-tag${query}`, { headers: await this.authHeadersAsync() });
+		if (!response.ok) throw new Error('Failed to fetch time-by-tag summary');
+		return response.json();
+	}
+
+	async getTtTimeByDay(params?: { startDate?: string; endDate?: string; projectId?: string }): Promise<TtDailyTimeSummary[]> {
+		const qs = new URLSearchParams();
+		if (params?.startDate) qs.set('start_date', params.startDate);
+		if (params?.endDate) qs.set('end_date', params.endDate);
+		if (params?.projectId) qs.set('project_id', params.projectId);
+		const query = qs.toString() ? `?${qs.toString()}` : '';
+		const response = await this.apiFetch(`${this.baseURL}/api/timetunes/analytics/by-day${query}`, { headers: await this.authHeadersAsync() });
+		if (!response.ok) throw new Error('Failed to fetch time-by-day summary');
 		return response.json();
 	}
 }

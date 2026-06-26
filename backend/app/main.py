@@ -234,7 +234,10 @@ app.include_router(di_parse.router, prefix="/tb")
 
 app.include_router(coachpilot_router, prefix="/api")
 app.include_router(coursito_router, prefix="/api")
-app.include_router(timetunes_router, prefix="/api/timetunes")
+
+_timetunes_router = APIRouter(prefix="/api/timetunes", dependencies=[Depends(require_current_learner)])
+_timetunes_router.include_router(timetunes_router)
+app.include_router(_timetunes_router)
 
 
 @app.get("/")

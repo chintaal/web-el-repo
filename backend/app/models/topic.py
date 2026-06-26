@@ -11,7 +11,7 @@ class Topic(Base):
     learner_id = Column(
         BigInteger,
         ForeignKey("core.learners.id", ondelete="CASCADE"),
-        nullable=True,
+        nullable=False,
         index=True,
     )
     area_id = Column(Integer, ForeignKey("areas.id", ondelete="CASCADE"), nullable=False, index=True)

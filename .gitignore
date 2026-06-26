@@ -88,3 +88,7 @@ test-textbooks/*
 
 # Code graph tooling output (machine-specific paths)
 graphify-out/
+.tmp/*
+web-el-report/texmf/*
+web-el-report/texmf/
+*.tex

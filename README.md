@@ -76,7 +76,7 @@ See `docs/ENVIRONMENT.md` for the full variable reference.
 
 ## Database migrations
 
-Alembic head: **`s4t5u6v7w8x9`** (`add_timetunes_tables`), built on top of `r3s4t5u6v7w8`.
+Alembic head: **`t5u6v7w8x9y0`** (`tighten_ownership_and_link_timetunes`), built on top of `s4t5u6v7w8x9`.
 
 ## GCP deploy (optional)
 

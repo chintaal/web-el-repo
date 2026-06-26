@@ -115,8 +115,6 @@ async def upload_book(
         raise HTTPException(status_code=500, detail=f"Failed to process PDF: {str(e)}")
 
 
-from sqlalchemy import or_
-
 @router.get("/", response_model=List[BookResponse])
 def list_books(
     actor: Annotated[Actor, Depends(require_auth)],
@@ -125,15 +123,12 @@ def list_books(
     book_type: Optional[str] = None,
     db: Session = Depends(get_db),
 ):
-    """List books owned by the authenticated user, plus legacy public books."""
+    """List books owned by the authenticated user."""
     learner = resolve_learner(actor, db)
     if settings.auth_disabled:
         query = db.query(Book)
     else:
-        # Filter: (own books) OR (legacy public books with no owner)
-        query = db.query(Book).filter(
-            or_(Book.learner_id == learner.id, Book.learner_id == None)
-        )
+        query = db.query(Book).filter(Book.learner_id == learner.id)
 
     if book_type:
         query = query.filter(Book.type == book_type)

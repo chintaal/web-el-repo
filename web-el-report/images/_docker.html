@@ -1,0 +1,9 @@
+<!doctype html><html><head><style>body{margin:0;background:#1a1b26;color:#a9b1d6;font:12.5px/1.5 ui-monospace,Menlo,monospace;padding:22px}.p{color:#7aa2f7;font-weight:600;margin-bottom:14px}pre{margin:0;white-space:pre-wrap}.h{color:#565f89;margin-bottom:8px}</style></head><body><div class="p">$ docker compose ps</div><div class="h">NAME                      IMAGE                         STATUS              PORTS</div><pre>NAME                      IMAGE                         STATUS              PORTS
+textbook-postgres         postgres:18-alpine            healthy             0.0.0.0:5432->5432/tcp
+textbook-backend          textbook-backend              healthy             0.0.0.0:8039->8039/tcp
+textbook-frontend         web-el-repo-frontend          running             0.0.0.0:5173->5173/tcp
+textbook-di               textbook-document-intelligencehealthy             0.0.0.0:8040->8040/tcp
+textbook-anki-svc         textbook-anki-svc             healthy             0.0.0.0:8060->8060/tcp
+textbook-docling          docling-serve-cpu             healthy             0.0.0.0:5001->5001/tcp
+textbook-gcs              fake-gcs-server               running             0.0.0.0:4443->4443/tcp
+textbook-migrate          textbook-backend              exited (0)          </pre></body></html>

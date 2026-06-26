@@ -3,12 +3,29 @@
   import { fade, slide, scale } from 'svelte/transition';
   import { generateCoachContent, ContentFormats } from '$lib/cogito/services/coachpilot';
   import CoachpilotLogo from '$lib/cogito/components/logos/coachpilotLogo.svelte';
-  import { 
-    ClipboardList, CheckSquare, LayoutGrid, Clock, Brain, Calendar, 
-    Table2, Target, Sparkles, BookOpen, Loader2, AlertCircle, 
-    CheckCircle2, FileText, TrendingUp, Zap, ArrowRight, BookMarked,
-    Lightbulb, BarChart3, Timer, CheckCheck, Quote
-  } from 'lucide-svelte';
+  import ClipboardList from '@lucide/svelte/icons/clipboard-list';
+  import CheckSquare from '@lucide/svelte/icons/check-square';
+  import LayoutGrid from '@lucide/svelte/icons/layout-grid';
+  import Clock from '@lucide/svelte/icons/clock';
+  import Brain from '@lucide/svelte/icons/brain';
+  import Calendar from '@lucide/svelte/icons/calendar';
+  import Table2 from '@lucide/svelte/icons/table-2';
+  import Target from '@lucide/svelte/icons/target';
+  import Sparkles from '@lucide/svelte/icons/sparkles';
+  import BookOpen from '@lucide/svelte/icons/book-open';
+  import Loader2 from '@lucide/svelte/icons/loader-2';
+  import AlertCircle from '@lucide/svelte/icons/alert-circle';
+  import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
+  import FileText from '@lucide/svelte/icons/file-text';
+  import TrendingUp from '@lucide/svelte/icons/trending-up';
+  import Zap from '@lucide/svelte/icons/zap';
+  import ArrowRight from '@lucide/svelte/icons/arrow-right';
+  import BookMarked from '@lucide/svelte/icons/book-marked';
+  import Lightbulb from '@lucide/svelte/icons/lightbulb';
+  import BarChart3 from '@lucide/svelte/icons/bar-chart-3';
+  import Timer from '@lucide/svelte/icons/timer';
+  import CheckCheck from '@lucide/svelte/icons/check-check';
+  import Quote from '@lucide/svelte/icons/quote';
   
   // State variables
   let query = '';
@@ -369,10 +386,10 @@
 </script>
 
 <svelte:head>
-  <title>Coachpilot - AI-Powered Coaching</title>
+  <title>Cogito · CoachPilot</title>
 </svelte:head>
 
-<div class="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50">
+<div data-accent="violet" class="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50">
   <!-- Animated background elements -->
   <div class="fixed inset-0 overflow-hidden pointer-events-none">
     <div class="absolute -top-40 -right-40 w-80 h-80 bg-blue-400 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-blob"></div>

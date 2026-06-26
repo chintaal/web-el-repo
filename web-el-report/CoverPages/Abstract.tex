@@ -1,21 +1,14 @@
 \addcontentsline{toc}{chapter}{Abstract}\vspace{-1cm}
-%Border
 \begin{tikzpicture}[remember picture, overlay]
   \draw[line width = 4pt] ($(current page.north west) + (0.75in,-0.75in)$) rectangle ($(current page.south east) + (-0.75in,0.75in)$);
 \end{tikzpicture}
 
+Modern learners face a fragmented ecosystem of tools: one application for flashcards, another for time tracking, a third for video-based learning, and yet another for textbook study. \textbf{Cogito Hub} (web-el platform) addresses this gap by unifying a textbook-to-Anki pipeline with AI-powered learning applications---CoachPilot, Coursito, TimeTunes, HabitForge, and InsightBridge---on a single \gls{api} backend, a single \gls{sveltekit} frontend, and one shared \gls{postgres} database.
 
-Highlights of significant contributions: One page with 3 to 4 paragraphs\\
+The platform transforms static PDF textbooks into structured study material through automated chapter detection, PDF cutting, card generation, and deck export. CoachPilot provides \gls{rag}-backed coaching content generation over a curated book corpus using Chroma vector stores and OpenAI embeddings. Coursito converts YouTube educational videos into transcripts, structured notes, and flashcards. TimeTunes offers persistent time tracking with projects, tags, analytics, and Pomodoro timers---all stored in the shared database rather than isolated \gls{sqlite} files.
 
-Paragraph 1: Importance and relevance of Topic, reported issues and limitations of the topic in performance or computation etc, issues involved in those limitations, need for addressing those issues and a short note on how that is addressed in this report.
+The system is architected as a microservices stack orchestrated via Docker Compose: a FastAPI backend (port 8039), SvelteKit frontend (5173), Document Intelligence service (8040), Anki service (8060), and PostgreSQL 18. Authentication for the textbook pipeline is enforced via Supabase \gls{jwt} tokens, while the learning apps expose open endpoints for rapid prototyping. Alembic migrations manage schema evolution, and the entire stack deploys to \gls{gcp} via infrastructure scripts under \texttt{infra/gcp/}.
 
-
-Paragraph 2: Objectives of this work, short note on algebraic methods used and formulations achieved, computational procedures developed. \gls{ic}.
-
-
-Paragraph 3: Description of simulation procedure including SW tools used and choice of test cases. Short note on results achieved and significant highlights of improvements if any in terms of percentage , for example the architecture presented in this report shows 22 \% improve in power consumption as compared to the previously reported articles.
-\gls{ic}
-
-Paragraph 4: The last para needed only if emulation (after simulation) or Hardware developed to validate simulation results in para 3. 
+Results demonstrate a fully functional unified platform where learners can upload a textbook, generate Anki cards, receive AI coaching, convert lecture videos to study material, and track study time---all within one cohesive interface. The modular architecture enables independent scaling of document parsing, vector search, and card generation workloads while maintaining a consistent user experience across all learning modules.
 
 \pagebreak

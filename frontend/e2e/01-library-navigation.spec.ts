@@ -8,8 +8,8 @@ import { test, expect } from '@playwright/test';
 import { navigateTo, waitForIdle, clickButton, BOOK_ID, BACKEND } from './helpers';
 
 test.describe('Library & Navigation', () => {
-	test('home page loads with library content', async ({ page }) => {
-		await navigateTo(page, '/');
+	test('library page loads with library content', async ({ page }) => {
+		await navigateTo(page, '/library');
 
 		// Should show "Library" heading
 		await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();
@@ -81,7 +81,7 @@ test.describe('Library & Navigation', () => {
 	});
 
 	test('area cards link to area detail page', async ({ page }) => {
-		await navigateTo(page, '/');
+		await navigateTo(page, '/library');
 		await waitForIdle(page);
 
 		// Find area cards - they might open inline or navigate
@@ -98,8 +98,8 @@ test.describe('Library & Navigation', () => {
 		}
 	});
 
-	test('unassigned books are shown on home page', async ({ page }) => {
-		await navigateTo(page, '/');
+	test('unassigned books are shown on library page', async ({ page }) => {
+		await navigateTo(page, '/library');
 		await waitForIdle(page);
 
 		const text = await page.locator('body').innerText();

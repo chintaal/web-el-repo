@@ -715,3 +715,88 @@ export interface TreeBlockOverlay {
 	role: string;
 	label?: string;
 }
+
+// ---------------------------------------------------------------------------
+// TimeTunes
+// Mirrors backend/app/modules/timetunes/schemas.py.
+// ---------------------------------------------------------------------------
+
+export interface TtTag {
+	id: string;
+	name: string;
+	color?: string;
+	created_at: string;
+	updated_at?: string;
+}
+
+export interface TtProject {
+	id: string;
+	name: string;
+	description?: string;
+	color?: string;
+	is_archived?: boolean;
+	created_at: string;
+	updated_at?: string;
+}
+
+export interface TtTimeEntry {
+	id: string;
+	description?: string;
+	start_time: string;
+	end_time?: string;
+	duration?: number; // minutes
+	is_running?: boolean;
+	project_id?: string;
+	/** Optional link into the library's content graph. */
+	topic_id?: number;
+	created_at: string;
+	updated_at?: string;
+	project?: TtProject;
+	tags: TtTag[];
+}
+
+export interface TtTimeEntryInput {
+	description?: string;
+	start_time: string;
+	end_time?: string;
+	duration?: number;
+	is_running?: boolean;
+	project_id?: string;
+	topic_id?: number;
+	tag_ids?: string[];
+}
+
+export interface TtTimeSummary {
+	total_entries: number;
+	total_duration_minutes: number;
+	average_entry_minutes?: number;
+	longest_entry_minutes?: number;
+	shortest_entry_minutes?: number;
+	first_entry_date?: string;
+	last_entry_date?: string;
+}
+
+export interface TtProjectTimeSummary {
+	project_id: string;
+	project_name: string;
+	project_color?: string;
+	total_entries: number;
+	total_duration_minutes: number;
+	percentage_of_total: number;
+}
+
+export interface TtTagTimeSummary {
+	tag_id: string;
+	tag_name: string;
+	tag_color?: string;
+	total_entries: number;
+	total_duration_minutes: number;
+	percentage_of_total: number;
+}
+
+export interface TtDailyTimeSummary {
+	date: string;
+	total_entries: number;
+	total_duration_minutes: number;
+	projects?: Record<string, number>;
+}

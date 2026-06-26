@@ -1,84 +1,148 @@
-\chapter{Introduction to Analog and Digital converters}
-Every chapter should start with an introduction paragraph. This paragraph should brief about the flow of the chapter. This introduction can be limited within 4 to 5 sentences. The chapter heading should be appropriately modified (a sample heading is shown for this chapter). But don't start the introduction paragraph in the chapters like "This chapter deals with....". Instead you should bring in the highlights of the chapter in the introduction paragraph.
+\chapter{Introduction}
+
+The digital learning landscape has evolved rapidly over the past decade, yet students still juggle disconnected tools for flashcards, time management, video-based revision, and textbook study. \textbf{Cogito}---Latin for ``I think''---is a unified, \gls{ai}-powered learning platform that consolidates these workflows into a single cohesive application. This chapter introduces the motivation, problem statement, objectives, and methodology behind the project, setting the stage for the technical discussions that follow.
 
 \section[Introduction]{\textbf{Introduction}}
-The title of the project can be introduced in this section. This section should neatly elaborate the context of the project, the relevance of the area chosen and the title. You can bring a brief history and arrive at the title of the project. Use appropriate number of paragraphs within this section. 
 
-You are allowed to use figures or diagrams which can help in introducing the topic acknowledging the source. For example , if you are introducing a particular topic, an appropriate figure can be used. The figure should be referenced in the text as Figure. \ref{fig:universe} 
+Educational technology has produced powerful standalone tools: Anki for spaced repetition, Pomodoro timers for focus, YouTube for lecture content, and PDF readers for textbooks. However, each tool operates in isolation. A student who reads a textbook chapter must manually create flashcards, separately track study time, and independently search for supplementary video content. This fragmentation increases cognitive load and reduces the compounding benefits of integrated learning analytics.
+
+\textbf{Cogito} addresses this challenge by unifying five major capabilities on one platform:
+
+\begin{itemize}
+  \item \textbf{Textbook Pipeline} (\texttt{/tb/*}) --- PDF upload, chapter detection, cutting, card generation, and Anki deck export.
+  \item \textbf{CoachPilot} --- \gls{rag}-backed coaching content generation over a curated book corpus.
+  \item \textbf{Coursito} --- YouTube video processing into transcripts, notes, and flashcards.
+  \item \textbf{TimeTunes} --- Time tracking with projects, tags, analytics, and Pomodoro timers.
+  \item \textbf{Cogito Hub} --- A unified navigation shell connecting all modules.
+  \item \textbf{HabitForge} --- Habit tracking with cue--action--reward loops and streak analytics (frontend prototype).
+  \item \textbf{InsightBridge} --- Learning performance dashboards with Chart.js visualizations (frontend prototype).
+\end{itemize}
+
+Figure~\ref{fig:cogito-overview} illustrates the high-level vision of the platform as an integrated learning ecosystem.
+
 \begin{figure}[htb]
 \centering
-	\includegraphics[scale=1]{Figures/universe}	
-	\caption{Sample picture of universe }
-	\label{fig:universe}
+\includegraphics[width=0.85\textwidth]{Figures/RV_newLogo}
+\caption{Cogito Hub platform branding and unified learning vision}
+\label{fig:cogito-overview}
 \end{figure}
 
-These guidelines are provided to formally expose you to the various ethical and technical issues involved in writing up your work and the format you are required to adhere to while submitting your project report.
+The platform is built on modern web technologies: a \gls{sveltekit} frontend, FastAPI backend, PostgreSQL database, and Docker Compose orchestration. \gls{ai} capabilities leverage OpenAI for embeddings, transcription, and content generation, while Chroma vector stores power retrieval-augmented coaching.
 
 \section[Literature Review]{\textbf{Literature Review}}
 
-A literature review is a text of a scholarly paper, which includes the current knowledge including substantive findings, as well as theoretical and methodological contributions to a particular topic. Literature reviews are secondary sources, and do not report new or original experimental work. Most often associated with academic-oriented literature, such reviews are found in academic journals, and are not to be confused with book reviews that may also appear in the same publication. Literature reviews are a basis for research in nearly every academic field . A narrow-scope literature review may be included as part of a peer-reviewed journal article presenting new research, serving to situate the current study within the body of the relevant literature and to provide context for the reader. In such a case, the review usually precedes the methodology and results sections of the work.
+\subsection{Spaced Repetition and Active Recall}
 
-\subsection{Sample}
-The main types of literature reviews are: evaluative, exploratory, and instrumental. A fourth type, the systematic review, is often classified separately, but is essentially a literature review focused on a research question, trying to identify, appraise, select and synthesize all high-quality research evidence and arguments relevant to that question. A meta-analysis is typically a systematic review using statistical methods to effectively combine the data used on all selected studies to produce a more reliable result.
-\subsubsection[Review types]{\textbf{Review types}}
+Spaced repetition systems (SRS) such as Anki have demonstrated significant improvements in long-term retention~\cite{karpicke2008}. The Leitner system and SM-2 algorithm form the theoretical basis for flashcard scheduling. Cogito extends this paradigm by automating card generation from textbook PDFs, reducing the manual effort traditionally required.
 
-The main types of literature reviews are: evaluative, exploratory, and instrumental. A fourth type, the systematic review, is often classified separately, but is essentially a literature review focused on a research question, trying to identify, appraise, select and synthesize all high-quality research evidence and arguments relevant to that question. A meta-analysis is typically a systematic review using statistical methods to effectively combine the data used on all selected studies to produce a more reliable result.
+\subsection{Retrieval-Augmented Generation}
 
+\gls{rag} combines information retrieval with \gls{llm} generation, grounding responses in verified source documents~\cite{lewis2020rag}. CoachPilot implements RAG over a chunked book corpus stored in Chroma, ensuring coaching content is traceable to source material rather than hallucinated.
 
-\subsubsection[Process and product]{\textbf{Process and product}}
+\subsection{Microservices and Container Orchestration}
 
-Distinguish between the process of reviewing the literature and a finished work or product known as a literature review. The process of reviewing the literature is often ongoing and informs many aspects of the empirical research project. All of the latest literature should inform a research project. Scholars need to be scanning the literature long after a formal literature review product appears to be completed.
+Modern web applications increasingly adopt microservices architectures deployed via containers~\cite{newman2021}. Cogito's Docker Compose stack separates concerns: the main API, document intelligence parsing, Anki collection management, and frontend each run as independent services with health checks and resource limits.
 
-\subsubsection{\textbf{Page limitation}}
+\subsection{Full-Stack JavaScript Frameworks}
 
-A careful literature review is usually 15 to 30 pages and could be longer. The process of reviewing the literature requires different kinds of activities and ways of thinking and link the activities of doing a literature review with Benjamin Bloom’s revised taxonomy of the cognitive domain (ways of thinking: remembering, understanding, applying, analysing, evaluating, and creating).
-
-This section should contain the review of the literature in the past.You should review a minimum of 10 papers from standard reference journals. Kindly avoid local conference papers and papers from predatory journals. Kindly consult with your guide and finalize papers to be considered for review before adding in this section.Report the major observations and findings from each paper in one paragraph in the format given below.
-
-proposed various techniques for adders and multipliers.Add the reference papers to the bibliography section using Jabref and cite it here using the instructions given in further chapters.
-
-
-\subsubsection{\textbf{Plagiarism}}
-
-To use someone else's exact words without quotation marks and appropriate credit, or to use the unique ideas of someone else without acknowledgement, is known as plagiarism. In publishing, plagiarism is illegal; in other circumstances, it is, at the least, unethical. You may quote or paraphrase the words or ideas of another if you document your source. Although you need not enclose the paraphrased material in quotation marks, you must document the source. 
-
-Paraphrased ideas are taken from someone else whether or not the words are identical. Paraphrasing a passage without citing the source is permissible only when the information paraphrased is common knowledge in a field. (Common knowledge refers to historical, scientific, geographical, technical, and other type of information on a topic readily available in handbooks, manuals, atlases and other references). 
-
-\subsubsection{How to add Reference}
-Use \texttt{Jabref} which will help in adding the reference in a separate file, from which one can use \verb|\citep\{\}| command to add reference. A sample, referring to a textbook would look something like this,\cite{Razavi2000}.
+SvelteKit provides server-side rendering, file-based routing, and reactive UI primitives with minimal runtime overhead~\cite{sveltekit2024}. The three-zone shell layout (sidebar, main surface, inspector) delivers a professional IDE-like experience for learning workflows.
 
 \section[Motivation]{\textbf{Motivation}}
 
-Brief the motivation of selecting your project title. You can elaborate the challenges in the specific area, relevance and importance of the chosen topic. 
+Students preparing for competitive examinations and university courses face three recurring pain points:
+
+\begin{enumerate}
+  \item \textbf{Manual card creation} from textbooks consumes hours that could be spent studying.
+  \item \textbf{Context switching} between flashcard apps, timers, video players, and PDF readers disrupts focus.
+  \item \textbf{Lost analytics} --- study time, topic coverage, and progress metrics remain siloed across tools.
+\end{enumerate}
+
+Cogito was conceived to eliminate these friction points by providing a single platform where textbook content flows automatically into flashcards, AI coaching, and time-tracked study sessions.
 
 \section[Problem statement]{\textbf{Problem statement}}
 
-Define the problem statement in this section, in one paragraph.
+There is no unified open-source platform that integrates automated textbook-to-flashcard pipelines with \gls{ai}-powered coaching, video-to-notes conversion, and persistent time tracking on a shared database---while maintaining modular architecture for independent scaling and deployment.
 
 \section[Objectives]{\textbf{Objectives}}
-The objectives of the project are
+
+The objectives of the project are:
 \begin{enumerate}
-\item To design a pipelined ADC for audio frequency range
-\item List all the objectives in the above format , starting with "To"
-\item Limit the number of objectives to a maximum of three
+  \item To design and implement a unified learning platform integrating textbook processing, AI coaching, video learning, and time tracking modules.
+  \item To develop a microservices architecture with Docker Compose orchestration, PostgreSQL persistence, and RESTful API design.
+  \item To evaluate the platform's functionality, performance, and user experience across all integrated learning workflows.
 \end{enumerate}
 
-\section[Brief Methodology of the project]{\textbf{Brief Methodology of the project}}
-Discuss about the methodology you identified to execute the objectives of your project in brief. Methodology is a system of practices, techniques, procedures, and rules used to execute a particular project. You can elaborate the methodology in a later chapter. Here you can present in the form of a flow diagram and explain the methodology in a paragraph.
+\section[Brief Methodology]{\textbf{Brief Methodology of the project}}
 
-\section[Assumptions made / Constraints of the project]{\textbf{Assumptions made / Constraints of the project}}
+The project follows an iterative, module-first development methodology:
 
-List the assumptions made for the execution of the project in this section. You can also elaborate on the major constraints of the project. This section should clearly state under what conditions your project is valid. It is mandatory to have this section in your project report.
+\begin{enumerate}
+  \item \textbf{Requirements analysis} --- Identify core learning workflows and integration points.
+  \item \textbf{Architecture design} --- Define service boundaries, API contracts, and database schema.
+  \item \textbf{Incremental implementation} --- Build and integrate modules (textbook pipeline, CoachPilot, Coursito, TimeTunes).
+  \item \textbf{Containerization} --- Package all services with Docker Compose, health checks, and migration automation.
+  \item \textbf{Testing and evaluation} --- Validate end-to-end workflows and document results.
+\end{enumerate}
 
-\section[Organization of the report]{\textbf{Organization of the report}}
+Figure~\ref{fig:methodology-flow} shows the development workflow from user input to study output.
 
-This report is organized as follows. Write the discussions in each chapter. A sample is as follows.
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[
+  node distance=1.2cm,
+  box/.style={rectangle, draw=blue!60, fill=blue!8, rounded corners, minimum width=2.8cm, minimum height=0.9cm, align=center, font=\small},
+  arrow/.style={-{Stealth[length=2.5mm]}, thick, color=gray!70}
+]
+  \node[box] (input) {User Input\\PDF / Video / Query};
+  \node[box, right=of input] (process) {Backend Processing\\FastAPI + AI};
+  \node[box, right=of process] (store) {PostgreSQL\\+ Vector DB};
+  \node[box, below=1.2cm of process] (output) {Study Output\\Cards / Notes / Analytics};
+  \draw[arrow] (input) -- (process);
+  \draw[arrow] (process) -- (store);
+  \draw[arrow] (process) -- (output);
+  \draw[arrow] (store) -- (output);
+\end{tikzpicture}
+\caption{High-level methodology: from user input to study output}
+\label{fig:methodology-flow}
+\end{figure}
+
+\section[Assumptions and Constraints]{\textbf{Assumptions made / Constraints of the project}}
+
 \begin{itemize}
-\item Chapter 2 discusses the fundamentals of ADC and the performance parameters for evaluation.
-\item Chapter 3 discusses .
-\item Chapter 4 discusses .
-\item Chapter 5 discusses .
-\item Chapter 6 discusses .
+  \item OpenAI API keys are available for embeddings, transcription, and content generation.
+  \item Textbook PDFs are machine-readable (not purely scanned images without \gls{ocr}).
+  \item The platform targets modern browsers with JavaScript enabled.
+  \item Supabase authentication is optional in local development but required for production textbook API access.
+  \item Network connectivity is required for \gls{ai} features; offline mode is not supported.
 \end{itemize}
 
-.
+\section[Team Profile]{\textbf{Team Profile}}
+
+This major project was undertaken by a two-member team from the Department of Computer Science and Engineering, RV College of Engineering. Table~\ref{tab:team-profile} summarizes the team composition.
+
+\begin{table}[htb]
+\centering
+\caption{Project team profile}
+\label{tab:team-profile}
+\begin{tabular}{|l|l|l|}
+  \hline
+  \textbf{Student Name} & \textbf{USN} & \textbf{Role} \\
+  \hline
+  Chirag Chintaal & 1RV23CS076 & Full-stack development, textbook pipeline, DevOps \\
+  Aditya Narayan & 1RV23CS027 & AI modules, frontend UX, integration testing \\
+  \hline
+\end{tabular}
+\end{table}
+
+Both team members contributed to architecture design, module integration, Docker deployment, and report documentation. Chirag Chintaal focused on backend services, database migrations, and the textbook-to-Anki workflow. Aditya Narayan led CoachPilot and Coursito integration, SvelteKit UI components, and the Cogito Hub navigation experience.
+
+\section[Organization]{\textbf{Organization of the report}}
+
+This report is organized as follows:
+\begin{itemize}
+  \item Chapter~2 discusses the theoretical foundations: web technologies, \gls{ai}/\gls{rag}, and database design.
+  \item Chapter~3 presents the system architecture, module design, and database schema.
+  \item Chapter~4 details the implementation of each module with code examples.
+  \item Chapter~5 presents results, performance metrics, and user workflow demonstrations.
+  \item Chapter~6 concludes with future scope and learning outcomes.
+\end{itemize}

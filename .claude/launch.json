@@ -1,0 +1,29 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "frontend", "run", "dev"],
+      "port": 5173
+    },
+    {
+      "name": "backend",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "cd backend && poetry run uvicorn app.main:app --host 0.0.0.0 --port 8039 --reload"],
+      "port": 8039
+    },
+    {
+      "name": "document-intelligence",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "cd document-intelligence && poetry run uvicorn di.main:app --host 0.0.0.0 --port 8040 --reload"],
+      "port": 8040
+    },
+    {
+      "name": "anki-svc",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "cd anki-svc && poetry run uvicorn app.main:app --host 0.0.0.0 --port 8060 --reload"],
+      "port": 8060
+    }
+  ]
+}

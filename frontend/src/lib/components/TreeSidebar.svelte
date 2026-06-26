@@ -34,7 +34,9 @@
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import Youtube from '@lucide/svelte/icons/youtube';
 	import Timer from '@lucide/svelte/icons/timer';
-	import BookOpenCheck from '@lucide/svelte/icons/book-open-check';
+	import BookOpen from '@lucide/svelte/icons/book-open';
+	import Target from '@lucide/svelte/icons/target';
+	import LineChart from '@lucide/svelte/icons/line-chart';
 	import { userProfile } from '$lib/stores/userProfile';
 	import { signOut } from '$lib/stores/auth';
 
@@ -227,7 +229,7 @@
 	<Sidebar.Header class="border-b border-sidebar-border/40 px-3 py-3.5">
 		<Sidebar.MenuButton
 			class="flex-1 justify-start rounded-lg px-0 py-0 hover:bg-transparent focus-visible:ring-0"
-			tooltipContent="Textbook Tools"
+			tooltipContent="Cogito"
 			onclick={() => goto('/')}
 		>
 			<BrandNameLogo size="lg" interactive={false} href={null} bare={true} />
@@ -254,7 +256,8 @@
 			<Sidebar.GroupContent>
 				<Sidebar.Menu>
 					{#each [
-						{ href: '/', icon: Home, label: 'Library', match: (p: string) => p === '/' },
+						{ href: '/', icon: Home, label: 'Home', match: (p: string) => p === '/' },
+						{ href: '/library', icon: BookOpen, label: 'Library', match: (p: string) => p.startsWith('/library') || p.startsWith('/tb/') },
 						{ href: '/di-parser', icon: ScanText, label: 'Doc Parser', match: (p: string) => p.startsWith('/di-parser') },
 					] as nav (nav.href)}
 						<Sidebar.MenuItem>
@@ -284,7 +287,8 @@
 						{ href: '/coachpilot', icon: Sparkles, label: 'CoachPilot', match: (p: string) => p.startsWith('/coachpilot') },
 						{ href: '/coursitoagent', icon: Youtube, label: 'Coursito', match: (p: string) => p.startsWith('/coursito') },
 						{ href: '/timetunes', icon: Timer, label: 'TimeTunes', match: (p: string) => p.startsWith('/timetunes') },
-						{ href: '/cogitohub', icon: BookOpenCheck, label: 'Cogito Hub', match: (p: string) => p.startsWith('/cogitohub') },
+						{ href: '/habitforge', icon: Target, label: 'HabitForge', match: (p: string) => p.startsWith('/habitforge') },
+						{ href: '/insightbridge', icon: LineChart, label: 'InsightBridge', match: (p: string) => p.startsWith('/insightbridge') },
 					] as nav (nav.href)}
 						<Sidebar.MenuItem>
 							<Sidebar.MenuButton

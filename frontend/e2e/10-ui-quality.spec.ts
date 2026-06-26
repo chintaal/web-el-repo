@@ -18,7 +18,7 @@ test.describe('UI Interaction Quality', () => {
 
 		// Should land on home page cleanly
 		const text = await page.locator('body').innerText();
-		expect(text).toContain('Library');
+		expect(text).toContain('Cogito Hub');
 	});
 
 	test('book workspace handles missing book gracefully', async ({ page }) => {

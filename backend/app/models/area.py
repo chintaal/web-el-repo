@@ -11,7 +11,7 @@ class Area(Base):
     learner_id = Column(
         BigInteger,
         ForeignKey("core.learners.id", ondelete="CASCADE"),
-        nullable=True,
+        nullable=False,
         index=True,
     )
     name = Column(String(255), nullable=False, index=True)

@@ -1,41 +1,111 @@
-\chapter{Theory and Fundamentals of Analog to Digital converter}
+\chapter{Theory and Fundamentals}
 
-Every chapter should start with an introduction paragraph. This paragraph should brief about the flow of the chapter. This introduction can be limited within 4 to 5 sentences. The chapter heading should be appropriately modified (a sample heading is shown for this chapter). But don't start the introduction paragraph in the chapters 2 to end with "This chapter deals with....". Instead you should bring in the highlights of the chapter in the introduction paragraph.
+Building a unified AI-powered learning platform requires a solid understanding of modern web development, container orchestration, retrieval-augmented generation, and database design. This chapter covers the prerequisite technologies and theoretical concepts that underpin the Cogito platform, preparing the reader for the architectural and implementation discussions in subsequent chapters.
 
-\section{Contents of this chapter}
+\section{Web Application Architecture}
 
-This chapter should discuss about the prerequisite learnings before the execution of the project. Organise and elaborate the theory and necessary fundamentals required for the execution of the project. You can use \verb|\subsections| and \verb|subsubsections| in this chapter.
-\section{Contents of this chapter}
-If a specific programming language is required for the project, a section can be allotted in this chapter to discuss it. 
-\section{Contents of this chapter}
-Tools used could be another possible section to discuss about the software tools used in the work. 
-\section{Contents of this chapter}
-The details in this chapter can be added in consultation with the project guide. For an internship based projects, subsections can be modified accordingly. 
+Modern web applications follow a client-server model where the frontend (browser) communicates with backend services via \gls{rest} \gls{api} endpoints. Cogito adopts a \textbf{single-page application} (SPA) pattern using \gls{sveltekit}, which provides:
 
-\section{Use of Acronyms and Glossaries}
-Acronyms are nothing but the short form of regular repeated word. Say for example, you have a repeat word "Integrated Circuits" and you want to use a short form for it as "IC". For which you have to first define the word and use it wherever you wanted to refer it.
+\begin{itemize}
+  \item \textbf{File-based routing} --- Pages map to \texttt{src/routes/} directory structure.
+  \item \textbf{Server-side rendering (SSR)} --- Initial page loads are fast and SEO-friendly.
+  \item \textbf{Reactive state management} --- Svelte 5 runes (\texttt{\$state}, \texttt{\$derived}) enable fine-grained reactivity.
+\end{itemize}
 
-First, let's look at the definition, which has to be entered in \texttt{Glossaries.tex} under \texttt{CoverPages} directory.
-\begin{verbatim}
-%\newacronym{<Ref>}{<Short-Form>}{<Expanded word>}
-\newacronym{ic}{IC}{Integrated Circuits}
-\end{verbatim}
-In order to use the defined acronym, use the commands \verb|\gls{<Ref>}| as shown below
+The backend uses \textbf{FastAPI}, a Python framework known for automatic OpenAPI documentation, async support, and Pydantic validation. Each module (textbook, CoachPilot, Coursito, TimeTunes) is mounted as a router on the main application.
 
-As an example, call the definition with \verb|\gls{ic}| and the outcome of it is reflected as, \gls{ic}.
+\section{Container Orchestration with Docker}
 
-Note: For the First time, the expanded form appears along with the Short-form definition inside parenthesis. But when the \verb|\gls{}| is repeated, only Short-form appears inside the parenthesis.
+Docker Compose orchestrates Cogito's multi-service stack. Each service runs in an isolated container with defined resource limits, health checks, and dependency ordering. Key concepts include:
 
-Now, let's look at the definition of symbols. Follow the syntax to define the symbol first, inside \texttt{Glossaries.tex} under \texttt{CoverPages} directory.
-\begin{verbatim}
-%\newglossaryentry{<Ref>}{name=<Symbol>, description={<description about the symbol>}, type=<List type>}
-\newglossaryentry{rc}{name=$\tau$, description={Time constant}, type=symbolList}
-\end{verbatim}
+\begin{itemize}
+  \item \textbf{Service dependencies} --- The backend waits for PostgreSQL health and migration completion.
+  \item \textbf{Volume mounts} --- Source code is mounted for hot-reload during development.
+  \item \textbf{Environment profiles} --- \texttt{local}, \texttt{docker}, and \texttt{production} configurations via \texttt{envs/} templates.
+\end{itemize}
 
-As an example, the rate of change is defined with \verb|\gls{rc}| and the outcome of it is reflected as, the rate of change is defined with \gls{rc}.
+\section{Retrieval-Augmented Generation (\gls{rag})}
 
-\vspace{0.75cm}
+\gls{rag} enhances \gls{llm} responses by retrieving relevant document chunks before generation. The CoachPilot module implements this pipeline:
 
- \textbf{The chapters should not end with figures, instead bring the paragraph explaining about the figure at the end followed by a summary paragraph.}
+\begin{enumerate}
+  \item \textbf{Chunking} --- Books are split into semantic chunks and embedded using OpenAI embeddings.
+  \item \textbf{Storage} --- Embeddings are stored in a Chroma vector database.
+  \item \textbf{Retrieval} --- User queries are embedded and matched against top-$k$ similar chunks.
+  \item \textbf{Generation} --- Retrieved context is injected into the LLM prompt for grounded responses.
+\end{enumerate}
 
-After elaborating the various sections of the chapter (From Chapter 2 onwards), a summary paragraph should be written discussing the highlights of that particular chapter. This summary paragraph should not be numbered separately. This paragraph should connect the present chapter to the next chapter.
+The retrieval score for a query $q$ against chunk $c_i$ is computed as cosine similarity:
+
+\begin{equation}
+\label{eqn:cosine-sim}
+  \text{sim}(q, c_i) = \frac{\mathbf{e}_q \cdot \mathbf{e}_{c_i}}{\|\mathbf{e}_q\| \|\mathbf{e}_{c_i}\|}
+\end{equation}
+
+where $\mathbf{e}_q$ and $\mathbf{e}_{c_i}$ are the embedding vectors for the query and chunk respectively, as defined in Equation~\ref{eqn:cosine-sim}.
+
+\section{Database Design with PostgreSQL and SQLAlchemy}
+
+Cogito uses PostgreSQL 18 as the single source of truth for all modules. \textbf{SQLAlchemy ORM} maps Python classes to database tables, and \textbf{Alembic} manages schema migrations. TimeTunes models illustrate standard patterns:
+
+\begin{itemize}
+  \item UUID primary keys for distributed-friendly identifiers.
+  \item Many-to-many association tables (e.g., \texttt{time\_entry\_tags}).
+  \item Timestamp columns with server defaults (\texttt{created\_at}, \texttt{updated\_at}).
+  \item Foreign key relationships with \texttt{relationship()} back-references.
+\end{itemize}
+
+\section{Authentication with Supabase JWT}
+
+The textbook pipeline (\texttt{/tb/*}) requires authenticated learners. Supabase issues \gls{jwt} tokens that the backend validates via \texttt{require\_current\_learner} dependency injection. This pattern ensures:
+
+\begin{itemize}
+  \item Stateless authentication --- No server-side session storage required.
+  \item Row-level ownership --- Books and cuts are scoped to the authenticated learner.
+  \item Optional auth in dev --- Local development can bypass auth for rapid iteration.
+\end{itemize}
+
+\section{Document Intelligence Pipeline}
+
+The Document Intelligence (DI) service handles PDF parsing using multiple backends:
+
+\begin{itemize}
+  \item \textbf{Docling} --- Structure-aware document parsing via \texttt{docling-serve}.
+  \item \textbf{Tesseract} --- \gls{ocr} for scanned pages.
+  \item \textbf{MinerU} --- Optional advanced parsing backend.
+\end{itemize}
+
+Parsed output feeds chapter detection, margin extraction, and card generation workflows in the textbook module.
+
+\section{Technology Stack Summary}
+
+Table~\ref{tab:tech-stack} summarizes the complete technology stack used in Cogito.
+
+\begin{table}[htb]
+\fontsize{10}{12}\selectfont
+\caption{Technology stack and default ports}
+\label{tab:tech-stack}
+\begin{tabular}{|l|l|c|}
+  \hline
+  \textbf{Component} & \textbf{Technology} & \textbf{Port} \\
+  \hline
+  Frontend & SvelteKit + Vite & 5173 \\
+  Backend API & FastAPI + Alembic & 8039 \\
+  Document Intelligence & FastAPI + Docling & 8040 \\
+  Anki Service & FastAPI + anki wheel & 8060 \\
+  Database & PostgreSQL 18 & 5432 \\
+  Object Storage & Fake GCS / GCS & 4443 \\
+  \hline
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:tech-stack-chart} visualizes the relative contribution of each technology layer to the overall platform architecture.
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=0.78\textwidth]{Figures/tech_stack_chart}
+\caption{Technology stack breakdown by architectural contribution}
+\label{fig:tech-stack-chart}
+\end{figure}
+
+This chapter established the theoretical foundations for web architecture, \gls{rag}, database design, and container orchestration. Chapter~3 applies these concepts to the specific system design of Cogito.

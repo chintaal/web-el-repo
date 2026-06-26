@@ -169,7 +169,7 @@ test.describe('End-to-End Workflow', () => {
 		await navigateTo(page, '/');
 		await waitForIdle(page);
 		const homeText = await page.locator('body').innerText();
-		expect(homeText).toContain('Library');
+		expect(homeText).toContain('Cogito Hub');
 
 		// Back to workspace
 		await navigateTo(page, `/tb/books/${BOOK_ID}`);

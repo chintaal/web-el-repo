@@ -27,12 +27,12 @@ class Book(Base):
     __tablename__ = "books"
 
     id = Column(Integer, primary_key=True, index=True)
-    # Owner — FK into core.learners. Nullable so pre-auth books keep working.
-    # Set on upload; ownership enforced in the API layer.
+    # Owner — FK into core.learners. Required; set on upload from the
+    # authenticated request, enforced at the DB level via NOT NULL + CASCADE.
     learner_id = Column(
         BigInteger,
-        ForeignKey("core.learners.id", ondelete="SET NULL"),
-        nullable=True,
+        ForeignKey("core.learners.id", ondelete="CASCADE"),
+        nullable=False,
         index=True,
     )
     topic_id = Column(Integer, ForeignKey("topics.id", ondelete="SET NULL"), nullable=True, index=True)

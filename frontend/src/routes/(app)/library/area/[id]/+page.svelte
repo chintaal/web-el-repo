@@ -97,7 +97,7 @@
 		try {
 			await apiClient.deleteArea(areaId);
 			await loadAreas();
-			goto('/');
+			goto('/library');
 		} catch (e: unknown) {
 			toast.error(e instanceof Error ? e.message : 'Failed to delete');
 		} finally {
@@ -252,7 +252,7 @@
 		<Breadcrumb.Root class="mb-6">
 			<Breadcrumb.List class="text-xs">
 				<Breadcrumb.Item>
-					<Breadcrumb.Link href="/" class="text-muted-foreground/70 hover:text-foreground transition-colors">Library</Breadcrumb.Link>
+					<Breadcrumb.Link href="/library" class="text-muted-foreground/70 hover:text-foreground transition-colors">Library</Breadcrumb.Link>
 				</Breadcrumb.Item>
 				<Breadcrumb.Separator>
 					<ChevronRight class="h-3.5 w-3.5 text-muted-foreground/40" />

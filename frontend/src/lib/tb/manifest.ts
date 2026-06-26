@@ -9,7 +9,7 @@ import { defineFeature } from '$lib/features/types';
 export default defineFeature({
 	id: 'tb',
 	title: 'Textbooks',
-	nav: [{ surface: 'library', label: 'Textbooks', to: '/', icon: Book }],
+	nav: [{ surface: 'library', label: 'Textbooks', to: '/library', icon: Book }],
 	commands: [
 		{
 			id: 'tb.library',
@@ -17,7 +17,7 @@ export default defineFeature({
 			group: 'Library',
 			kind: 'navigation',
 			keywords: 'books pdf ingest ankify chapters',
-			run: () => goto('/')
+			run: () => goto('/library')
 		}
 	],
 	entities: [

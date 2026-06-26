@@ -49,7 +49,8 @@ export async function installBackendMocks(page: Page) {
 			const isApi =
 				/(^|\/)areas(\/|\?|$)/.test(url) ||
 				/(^|\/)topics(\/|\?|$)/.test(url) ||
-				/(^|\/)tb\/books(\/|\?|$)/.test(url);
+				/(^|\/)tb\/books(\/|\?|$)/.test(url) ||
+				/\/api\/(coachpilot|coursito|timetunes)(\/|\?|$)/.test(url);
 
 			if (!isApi) {
 				await route.continue();

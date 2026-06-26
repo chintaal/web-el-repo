@@ -13,12 +13,22 @@
 %\usepackage[automake]{glossaries-extra}
 % For code snippets
 \usepackage[listings]{tcolorbox}
-    \tcbuselibrary{skins,breakable}
+    \tcbuselibrary{breakable}
     \tcbuselibrary{theorems}
 %\ifIndentPara
 \usepackage{indentfirst}
 %\fi
 \usepackage{setspace}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\graphicspath{{Figures/}{images/}}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, backgrounds, shadows, calc}
+\input{./AuxFiles/CodeStyle}
+\input{./AuxFiles/ReportMacros}
 %%%Table Related
 %\usepackage{booktabs}
 %\usepackage{makecell}

@@ -150,10 +150,10 @@
 </script>
 
 <svelte:head>
-  <title>Coursito Agent | Learn from YouTube Videos</title>
+  <title>Cogito · Coursito</title>
 </svelte:head>
 
-<main class="min-h-screen bg-gradient-to-b from-white to-gray-50 text-gray-900">
+<main data-accent="rose" class="min-h-screen bg-gradient-to-b from-white to-gray-50 text-gray-900">
   <div class="background-decoration">
     <div class="bg-blob-1"></div>
     <div class="bg-blob-2"></div>
@@ -163,7 +163,7 @@
   <header in:fly={{ y: -20, duration: 500 }}>
     <div class="header-content">
       <div class="logo-container">
-        <CoursitoLogo size={70} src="src/assets/Logos/coursito-full.png" />
+        <CoursitoLogo size={70} />
         <div class="title-container">
           <h1 class="gradient-text">Coursito Agent</h1>
           <p class="subtitle">Transform YouTube videos into comprehensive learning materials</p>

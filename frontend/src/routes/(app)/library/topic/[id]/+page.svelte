@@ -108,7 +108,7 @@
 			await apiClient.deleteTopic(topicId);
 			await loadAreas();
 			if (areaId) goto(`/library/area/${areaId}`);
-			else goto('/');
+			else goto('/library');
 		} catch (e: unknown) {
 			toast.error(e instanceof Error ? e.message : 'Failed to delete');
 		} finally {
@@ -168,7 +168,7 @@
 		<Breadcrumb.Root class="mb-6">
 			<Breadcrumb.List>
 				<Breadcrumb.Item>
-					<Breadcrumb.Link href="/">Library</Breadcrumb.Link>
+					<Breadcrumb.Link href="/library">Library</Breadcrumb.Link>
 				</Breadcrumb.Item>
 				<Breadcrumb.Separator />
 				{#if topic.area_id}

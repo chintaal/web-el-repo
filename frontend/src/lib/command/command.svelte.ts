@@ -109,8 +109,56 @@ commands.register([
 		title: 'Go to Home',
 		group: 'Navigate',
 		kind: 'navigation',
-		keywords: 'dashboard library start',
+		keywords: 'dashboard hub start',
 		run: () => goto('/')
+	},
+	{
+		id: 'nav.library',
+		title: 'Open Library',
+		group: 'Navigate',
+		kind: 'navigation',
+		keywords: 'books areas topics pdf',
+		run: () => goto('/library')
+	},
+	{
+		id: 'nav.coachpilot',
+		title: 'Open CoachPilot',
+		group: 'Navigate',
+		kind: 'navigation',
+		keywords: 'coaching ai rag',
+		run: () => goto('/coachpilot')
+	},
+	{
+		id: 'nav.coursito',
+		title: 'Open Coursito',
+		group: 'Navigate',
+		kind: 'navigation',
+		keywords: 'youtube video flashcards',
+		run: () => goto('/coursitoagent')
+	},
+	{
+		id: 'nav.timetunes',
+		title: 'Open TimeTunes',
+		group: 'Navigate',
+		kind: 'navigation',
+		keywords: 'time tracking timer pomodoro',
+		run: () => goto('/timetunes')
+	},
+	{
+		id: 'nav.habitforge',
+		title: 'Open HabitForge',
+		group: 'Navigate',
+		kind: 'navigation',
+		keywords: 'habits streaks',
+		run: () => goto('/habitforge')
+	},
+	{
+		id: 'nav.insightbridge',
+		title: 'Open InsightBridge',
+		group: 'Navigate',
+		kind: 'navigation',
+		keywords: 'insights trends analytics',
+		run: () => goto('/insightbridge')
 	},
 	{
 		id: 'action.theme',

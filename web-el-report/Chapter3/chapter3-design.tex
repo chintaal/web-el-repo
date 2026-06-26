@@ -1,27 +1,214 @@
-\chapter{Analysis/Design of Pipelined Analog to Digital converter}
+\chapter{System Design and Architecture}
 
-Every chapter should start with an introduction paragraph. This paragraph should brief about the flow of the chapter. This introduction can be limited within 4 to 5 sentences. The chapter heading should be appropriately modified (a sample heading is shown for this chapter).But don't start the introduction paragraph in the chapters like "This chapter deals with....". Instead you should bring in the highlights of the chapter in the introduction paragraph. 
-\section{Contents of this Chapter}
-This chapter should contain the following sections and subsections in detail.
+The Cogito Hub platform integrates multiple learning workflows behind a single user interface while preserving modular service boundaries for independent scaling. This chapter presents the deployment architecture, module decomposition, database schema, API design, and UI/UX patterns that guide implementation.
+
+\section{Design Specifications}
+
+The system was designed against the following functional and non-functional requirements:
+
+\begin{keybox}[Functional requirements]
+\begin{itemize}
+  \item Upload and process PDF textbooks into chapters, cuts, and Anki-ready flashcards.
+  \item Generate \gls{rag}-grounded coaching content in multiple structured formats.
+  \item Convert YouTube lecture URLs into transcripts, notes, and flashcards.
+  \item Track study time with projects, tags, running timers, and analytics.
+  \item Provide a unified shell (Cogito Hub) for navigating all modules.
+\end{itemize}
+\end{keybox}
+
+\begin{keybox}[Non-functional requirements]
+\begin{itemize}
+  \item \textbf{Modularity} --- Each service (backend, DI, Anki, frontend) deploys independently.
+  \item \textbf{Observability} --- Health endpoints and structured request logging on every API call.
+  \item \textbf{Security} --- JWT-gated textbook APIs; CORS configuration for browser clients.
+  \item \textbf{Portability} --- Docker Compose for local dev; optional GCP deployment scripts.
+\end{itemize}
+\end{keybox}
+
+\section{Deployment Architecture}
+
+Figure~\ref{fig:deployment-arch} shows the Docker Compose service topology. PostgreSQL is the shared persistence layer; the migrate service runs Alembic before the backend starts.
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[
+  scale=0.88, transform shape,
+  svc/.style={rectangle, draw=blue!70, fill=blue!8, rounded corners=2pt,
+    minimum width=2.6cm, minimum height=0.85cm, align=center, font=\small},
+  data/.style={cylinder, draw=green!60!black, fill=green!8, shape border rotate=90,
+    aspect=0.25, minimum height=1.1cm, minimum width=1.8cm, align=center, font=\small},
+  ext/.style={rectangle, draw=orange!70, fill=orange!8, rounded corners=2pt,
+    minimum width=2.4cm, minimum height=0.8cm, align=center, font=\small},
+  arrow/.style={-{Stealth[length=2mm]}, thick, color=gray!60}
+]
+  \node[svc] (fe) {SvelteKit\\Frontend\\:5173};
+  \node[svc, right=1.4cm of fe] (be) {FastAPI\\Backend\\:8039};
+  \node[data, below=1.2cm of be] (pg) {PostgreSQL\\:5432};
+  \node[svc, above=1.1cm of be] (di) {Document\\Intelligence\\:8040};
+  \node[svc, right=1.3cm of be] (anki) {Anki\\Service\\:8060};
+  \node[svc, left=1.3cm of di] (docling) {Docling\\Serve\\:5001};
+  \node[ext, above=1.1cm of fe] (user) {Browser\\User};
+  \node[ext, right=1.3cm of di] (openai) {OpenAI\\API};
+
+  \draw[arrow] (user) -- (fe);
+  \draw[arrow] (fe) -- node[above, font=\scriptsize]{REST/JSON} (be);
+  \draw[arrow] (be) -- (pg);
+  \draw[arrow] (be) -- (di);
+  \draw[arrow] (be) -- (anki);
+  \draw[arrow] (di) -- (docling);
+  \draw[arrow, dashed] (be) -- (openai);
+  \draw[arrow, dashed] (di) -- (openai);
+\end{tikzpicture}
+\caption{Docker Compose deployment architecture for Cogito Hub}
+\label{fig:deployment-arch}
+\end{figure}
+
+Figure~\ref{fig:architecture-png} provides an exported architecture overview diagram complementing the TikZ deployment topology above.
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=0.92\textwidth]{Figures/architecture_diagram}
+\caption{System architecture component diagram (exported)}
+\label{fig:architecture-png}
+\end{figure}
+
+The backend depends on migration completion and Document Intelligence health before accepting traffic. Resource limits (CPU and memory) are defined per service in \texttt{docker-compose.yml} to prevent runaway containers during PDF parsing or embedding workloads.
+
+\section{Application Architecture}
+
+Figure~\ref{fig:app-layers} illustrates the logical layering from presentation to data stores.
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[
+  layer/.style={rectangle, draw=purple!70, fill=purple!6, minimum width=11cm,
+    minimum height=1.1cm, align=center, font=\small},
+  arrow/.style={-{Stealth[length=2mm]}, thick, color=gray!55}
+]
+  \node[layer, fill=blue!10, draw=blue!60] (ui) {\textbf{Presentation Layer} --- SvelteKit routes, TreeSidebar, Inspector, Command Palette};
+  \node[layer, below=0.35cm of ui] (api) {\textbf{API Layer} --- FastAPI routers: \texttt{/tb/*}, \texttt{/api/coachpilot/*}, \texttt{/api/coursito/*}, \texttt{/api/timetunes/*}};
+  \node[layer, below=0.35cm of api, fill=teal!8, draw=teal!60] (svc) {\textbf{Service Layer} --- PDF processor, RAG query, CoursitoAgent, TimeTunes CRUD, LLM service};
+  \node[layer, below=0.35cm of svc, fill=green!10, draw=green!60] (data) {\textbf{Data Layer} --- PostgreSQL, Chroma vector store, GCS/fake-GCS, Anki collections};
+  \draw[arrow] (ui) -- (api);
+  \draw[arrow] (api) -- (svc);
+  \draw[arrow] (svc) -- (data);
+\end{tikzpicture}
+\caption{Logical application layers in Cogito Hub}
+\label{fig:app-layers}
+\end{figure}
+
+Frontend routes are grouped under \texttt{frontend/src/routes/(app)/}, with each module receiving a dedicated namespace (\texttt{/tb/}, \texttt{/coachpilot/}, \texttt{/coursito/}, \texttt{/timetunes/}, \texttt{/habitforge/}, \texttt{/insightbridge/}).
+
+\section{Module Breakdown}
+
+Table~\ref{tab:module-breakdown} summarizes each module's purpose, backend location, and authentication policy.
+
+\begin{table}[htb]
+\centering
+\caption{Module breakdown and API namespaces}
+\label{tab:module-breakdown}
+\fontsize{10}{12}\selectfont
+\begin{tabular}{|p{2.2cm}|p{4.2cm}|p{3.2cm}|p{2.5cm}|}
+  \hline
+  \textbf{Module} & \textbf{Purpose} & \textbf{Backend path} & \textbf{Auth} \\
+  \hline
+  Textbook Pipeline & PDF $\rightarrow$ chapters $\rightarrow$ cards $\rightarrow$ Anki & \texttt{/tb/*} & Supabase JWT \\
+  CoachPilot & RAG coaching over book corpus & \texttt{/api/coachpilot/*} & Open \\
+  Coursito & YouTube $\rightarrow$ notes \& flashcards & \texttt{/api/coursito/*} & Open \\
+  TimeTunes & Time entries, projects, tags & \texttt{/api/timetunes/*} & Open \\
+  HabitForge & Habit loops and streaks & Frontend only & --- \\
+  InsightBridge & Performance dashboards & Frontend only & --- \\
+  Cogito Hub & Unified navigation shell & Frontend layout & --- \\
+  \hline
+\end{tabular}
+\end{table}
+
+\subsection{Textbook Pipeline Data Model}
+
+The textbook module follows a hierarchical entity model:
+
+\begin{center}
+\texttt{Area} $\rightarrow$ \texttt{Topic} $\rightarrow$ \texttt{Book} $\rightarrow$ \texttt{Chapter} $\rightarrow$ \texttt{Cut/Card}
+\end{center}
+
+Each \texttt{Book} record stores metadata (title, author, page count), a file path to the uploaded PDF, and optional \texttt{learner\_id} for ownership. Chapters support parent-child nesting for section hierarchies. Cuts represent rectangular regions on PDF pages; cards hold generated flashcard front/back content linked to cuts.
+
+\subsection{TimeTunes Schema}
+
+TimeTunes migrated from standalone SQLite to shared PostgreSQL (migration \texttt{s4t5u6v7w8x9}). Figure~\ref{fig:db-schema} shows the core relationships.
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[
+  entity/.style={rectangle, draw=gray!70, fill=white, minimum width=2.8cm,
+    minimum height=0.75cm, align=center, font=\small},
+  arrow/.style={-{Stealth[length=1.8mm]}, thick, color=gray!55}
+]
+  \node[entity] (proj) {Project};
+  \node[entity, right=2.2cm of proj] (entry) {TimeEntry};
+  \node[entity, below=1.1cm of entry] (tag) {Tag};
+  \node[entity, below=1.1cm of proj] (learner) {Learner\\(core.learners)};
+
+  \draw[arrow] (proj) -- node[above, font=\scriptsize]{1:N} (entry);
+  \draw[arrow] (entry) -- node[right, font=\scriptsize]{M:N} (tag);
+  \draw[arrow, dashed] (learner) -- node[left, font=\scriptsize]{owns} (proj);
+\end{tikzpicture}
+\caption{Simplified TimeTunes and ownership relationships}
+\label{fig:db-schema}
+\end{figure}
+
+The \texttt{time\_entry\_tags} association table implements many-to-many tagging without duplicating entry records.
+
+\section{API Design}
+
+The backend exposes a RESTful surface documented via OpenAPI at \texttt{/docs}. Key design decisions include:
+
+\begin{itemize}
+  \item \textbf{Router composition} --- Textbook routes share \texttt{require\_current\_learner} via a parent \texttt{APIRouter} prefix \texttt{/tb}.
+  \item \textbf{Pydantic schemas} --- Request/response validation for CoachPilot (\texttt{CoachRequest}, \texttt{CoachResponse}) and Coursito (\texttt{YoutubeUrlRequest}).
+  \item \textbf{Health checks} --- \texttt{GET /health} verifies database connectivity; each microservice exposes its own health endpoint.
+  \item \textbf{Request tracing} --- Middleware assigns \texttt{x-request-id} headers for log correlation.
+\end{itemize}
+
+Table~\ref{tab:api-endpoints} lists representative endpoints.
+
+\begin{table}[htb]
+\centering
+\caption{Representative API endpoints}
+\label{tab:api-endpoints}
+\fontsize{10}{12}\selectfont
+\begin{tabular}{|l|l|p{5.5cm}|}
+  \hline
+  \textbf{Method} & \textbf{Path} & \textbf{Description} \\
+  \hline
+  GET & \texttt{/health} & Backend health and DB status \\
+  POST & \texttt{/tb/books/} & Upload textbook PDF \\
+  POST & \texttt{/api/coachpilot/generate} & RAG coaching content \\
+  POST & \texttt{/api/coursito/process-youtube} & Video $\rightarrow$ notes/cards \\
+  POST & \texttt{/api/timetunes/time-entries/} & Create time entry \\
+  GET & \texttt{/api/timetunes/analytics/summary} & Aggregated time stats \\
+  \hline
+\end{tabular}
+\end{table}
+
+\section{UI/UX Design}
+
+The frontend implements a three-zone IDE-like shell:
+
 \begin{enumerate}
-\item Specifications for the Design
-\item Pre analysis work for the design or Models used
-\item Design methodology in detail
-\item Design Equations
-\item Experimental techniques (if any)
+  \item \textbf{Left navigation} (\texttt{TreeSidebar}) --- Module links, library taxonomy, and book tree.
+  \item \textbf{Center surface} --- Module-specific pages (CoachPilot query form, Coursito URL input, TimeTunes timer).
+  \item \textbf{Right Inspector} --- Contextual metadata and actions for the active workspace.
 \end{enumerate}
-Apart from the aforementioned sections, you can add sections as per the requirements of the project in consultation with your guide.
 
-\section{Paraphrasing}
-When you paraphrase a written passage, you rewrite it to state the essential ideas in your own words. Because you do not quote your source word for word when paraphrasing, it is unnecessary to enclose the paraphrased material in quotation marks. However, the paraphrased material must be properly referenced because the ideas are taken from someone else whether or not the words are identical. 
+A global \texttt{CommandPalette} provides keyboard-driven navigation. Each module has branded logo components under \texttt{src/lib/cogito/components/logos/}. CoachPilot supports eight output formats (action plan, kanban, timeline, mind map, SMART goals, etc.) selectable from the UI.
 
-Ordinarily, the majority of the notes you take during the research phase of writing your report will paraphrase the original material. Paraphrase only the essential ideas. Strive to put original ideas into your own words without distorting them."
+HabitForge and InsightBridge are implemented as rich frontend prototypes: HabitForge uses Svelte stores for cue--action--reward habit loops, while InsightBridge renders Chart.js radar and line charts for skill and performance metrics. Backend persistence for these modules is planned for future iterations.
 
-\section{Quotations}
-When you have borrowed words, facts, or idea of any kind from someone else's work, acknowledge your debt by giving your source credit in footnote (or in running text as cited reference). Otherwise, you will be guilty of plagiarism. Also, be sure you have represented the original material honestly and accurately. Direct word to word quotations are enclosed in quotation marks."
+\section{Authentication Flow}
 
-\vspace{0.75cm}
+For textbook operations, the browser attaches a Supabase-issued Bearer token. The backend \texttt{require\_current\_learner} dependency verifies JWT signatures (JWKS in production, HS256 secret in local dev) and resolves the caller to a row in \texttt{core.learners}. Ownership helpers ensure learners can only access their own books, areas, and topics.
 
- \textbf{The chapters should not end with figures, instead bring the paragraph explaining about the figure at the end followed by a summary paragraph.}
+CoachPilot, Coursito, and TimeTunes endpoints remain open during development to simplify integration testing; production hardening would extend the same JWT pattern to these routes.
 
-After elaborating the various sections of the chapter (From Chapter 2 onwards), a summary paragraph should be written discussing the highlights of that particular chapter. This summary paragraph should not be numbered separately. This paragraph should connect the present chapter to the next chapter.  
+This chapter defined the architectural blueprint---deployment topology, module boundaries, database schema, and API contracts---that Chapter~4 implements in code.
