@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { navigating } from '$app/stores';
 	import { apiClient } from '$lib/api/client';
 	import type { TtProject, TtProjectTimeSummary, TtDailyTimeSummary } from '$lib/api/client';
 	import { dateRangeBounds, type TtDateRange } from '$lib/timetunes/dateRange';
@@ -10,6 +11,10 @@
 	import TrackingStreak from '$lib/timetunes/components/TrackingStreak.svelte';
 
 	let { data } = $props();
+
+	let pending = $derived(
+		$navigating !== null && $navigating.to?.url.pathname === '/timetunes/reports'
+	);
 
 	let projects = $state<TtProject[]>([]);
 	let selectedProjectIds = $state<string[]>([]);
@@ -68,20 +73,28 @@
 		}
 	}
 
-	onMount(async () => {
-		const chartModule = await import('chart.js/auto');
-		ChartJs = chartModule.default;
+	onMount(() => {
+		let destroyed = false;
+		import('chart.js/auto').then((chartModule) => {
+			if (!destroyed) ChartJs = chartModule.default;
+		});
 
 		return () => {
+			destroyed = true;
 			barChart?.destroy();
 			pieChart?.destroy();
 		};
 	});
 
+	let skipInitialReportFetch = true;
+
 	$effect(() => {
 		void selectedDateRange;
 		void startDate.getTime();
-		void endDate.getTime();
+		if (skipInitialReportFetch) {
+			skipInitialReportFetch = false;
+			return;
+		}
 		loadReport();
 	});
 
@@ -245,7 +258,7 @@
 		{/each}
 	</div>
 
-	{#if reportLoading}
+	{#if pending || reportLoading}
 		<section class="mb-8 space-y-4" aria-busy="true" aria-label="Loading report data">
 			<Skeleton class="h-28 w-full rounded-xl" />
 			<Skeleton class="h-48 w-full rounded-xl" />

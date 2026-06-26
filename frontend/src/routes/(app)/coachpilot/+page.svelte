@@ -561,34 +561,15 @@
           </form>
         </div>
         
-        <!-- Loading State -->
-        {#if loading}
-          <div class="bg-white/80 backdrop-blur-xl rounded-3xl shadow-xl border border-white/20 p-8" transition:fade>
-            <div class="flex flex-col items-center">
-              <div class="relative mb-6">
-                <div class="absolute inset-0 bg-indigo-500 rounded-full blur-xl opacity-30 animate-pulse"></div>
-                <Loader2 class="w-16 h-16 text-indigo-600 animate-spin relative" />
-              </div>
-              <h3 class="text-xl font-bold text-slate-900 mb-2">{loadingStage}</h3>
-              <p class="text-slate-600 mb-4">Processing time: {processingTime}s</p>
-              
-              <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden shadow-inner">
-                <div 
-                  class="h-full bg-gradient-to-r from-indigo-500 to-blue-600 rounded-full transition-all duration-500 shadow-lg" 
-                  style="width: {Math.min(processingTime * 5, 95)}%"
-                ></div>
-              </div>
-            </div>
-          </div>
-        {/if}
-        
         <!-- Error State -->
         {#if error}
-          <Alert variant="destructive" transition:fade>
-            <AlertCircle />
-            <AlertTitle>Error</AlertTitle>
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
+          <div transition:fade>
+            <Alert variant="destructive">
+              <AlertCircle />
+              <AlertTitle>Error</AlertTitle>
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          </div>
         {/if}
       </div>
       

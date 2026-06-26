@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { navigating } from '$app/stores';
 	import { apiClient } from '$lib/api/client';
 	import type { TtProject } from '$lib/api/client';
 	import { toast } from '$lib/stores/toast';
@@ -23,6 +24,10 @@
 	];
 
 	let { data } = $props();
+
+	let pending = $derived(
+		$navigating !== null && $navigating.to?.url.pathname === '/timetunes/projects'
+	);
 
 	let projects = $state<TtProject[]>([]);
 	let saving = $state(false);
@@ -113,7 +118,20 @@
 		<Button onclick={openCreate}><Plus class="h-4 w-4" />New project</Button>
 	</div>
 
-	{#if projects.length === 0}
+	{#if pending}
+		<div class="overflow-hidden rounded-xl border border-border bg-card" aria-busy="true" aria-label="Loading projects">
+			{#each [1, 2, 3, 4] as i (i)}
+				<div class="flex items-center gap-3 px-4 py-3">
+					<Skeleton class="h-3 w-3 rounded-full" />
+					<div class="min-w-0 flex-1 space-y-1.5">
+						<Skeleton class="h-4 w-40" />
+						<Skeleton class="h-3 w-56" />
+					</div>
+					<Skeleton class="h-5 w-16 rounded-full" />
+				</div>
+			{/each}
+		</div>
+	{:else if projects.length === 0}
 		<div class="flex flex-col items-center py-16 text-center text-muted-foreground">
 			<FolderKanban class="mb-3 h-8 w-8 opacity-40" />
 			<p class="text-sm">No projects yet. Create one to start grouping your time entries.</p>

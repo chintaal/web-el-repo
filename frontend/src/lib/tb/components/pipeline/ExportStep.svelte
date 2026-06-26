@@ -20,6 +20,7 @@
 	import * as Alert from '$lib/components/ui/alert/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
+	import { goto } from '$app/navigation';
 	import Download from '@lucide/svelte/icons/download';
 	import FolderArchive from '@lucide/svelte/icons/folder-archive';
 	import Loader2 from '@lucide/svelte/icons/loader-2';
@@ -218,6 +219,12 @@
 				<FolderArchive class="h-4 w-4" />
 			{/if}
 			Export as ZIP
+		</Button>
+		<Button variant="outline" onclick={() => goto(`/tb/books/${bookId}/anki-builder`)} class="gap-2">
+			Full export workspace
+		</Button>
+		<Button variant="outline" onclick={() => goto(`/tb/ankify/${bookId}`)} class="gap-2">
+			Cut editor
 		</Button>
 	</div>
 

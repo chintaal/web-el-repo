@@ -7,7 +7,10 @@
   let { data } = $props();
 
   let isLoaded = $state(false);
-  const { mlTrack, reviews, platforms, metrics } = data;
+  const mlTrack = $derived(data.mlTrack);
+  const reviews = $derived(data.reviews);
+  const platforms = $derived(data.platforms);
+  const metrics = $derived(data.metrics);
 
   onMount(() => {
     setTimeout(() => {

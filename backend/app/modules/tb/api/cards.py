@@ -87,6 +87,8 @@ def list_cards(
     book_id: Optional[int] = Query(None),
     chapter_id: Optional[int] = Query(None),
     card_type: Optional[str] = Query(None),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(5000, ge=1, le=10000),
     db: Session = Depends(get_db),
 ):
     """List cards, optionally filtered by book, chapter, or card_type."""
@@ -99,14 +101,26 @@ def list_cards(
         query = query.filter(Card.chapter_id == chapter.id)
     if card_type is not None:
         query = query.filter(Card.card_type == card_type)
-    return query.order_by(Card.order, Card.id).all()
+    return query.order_by(Card.order, Card.id).offset(skip).limit(limit).all()
 
 
 @router.get("/chapter/{chapter_id}", response_model=List[CardResponse])
-def list_chapter_cards(chapter_id: int, db: Session = Depends(get_db)):
+def list_chapter_cards(
+    chapter_id: int,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(2000, ge=1, le=10000),
+    db: Session = Depends(get_db),
+):
     """List all cards for a specific chapter."""
     chapter = get_chapter_or_404(chapter_id, db)
-    return db.query(Card).filter(Card.chapter_id == chapter.id).order_by(Card.order, Card.id).all()
+    return (
+        db.query(Card)
+        .filter(Card.chapter_id == chapter.id)
+        .order_by(Card.order, Card.id)
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
 
 
 @router.get("/{card_id}", response_model=CardResponse)

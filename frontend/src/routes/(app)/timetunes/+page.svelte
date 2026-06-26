@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { navigating } from '$app/stores';
 	import { apiClient } from '$lib/api/client';
 	import type { TtProject, TtTag, TtTimeEntry } from '$lib/api/client';
 	import { toast } from '$lib/stores/toast';
@@ -7,6 +8,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Spinner } from '$lib/components/ui/spinner/index.js';
+	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import Play from '@lucide/svelte/icons/play';
 	import Square from '@lucide/svelte/icons/square';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
@@ -14,6 +16,10 @@
 	import Timer from '@lucide/svelte/icons/timer';
 
 	let { data } = $props();
+
+	let pending = $derived(
+		$navigating !== null && $navigating.to?.url.pathname === '/timetunes'
+	);
 
 	let projects = $state<TtProject[]>([]);
 	let tags = $state<TtTag[]>([]);
@@ -129,6 +135,17 @@
 </script>
 
 <div class="mx-auto max-w-5xl px-6 py-8 pb-20">
+	{#if pending}
+		<div aria-busy="true" aria-label="Loading tracker">
+			<Skeleton class="mb-8 h-48 w-full rounded-xl" />
+			<div class="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
+				<Skeleton class="h-24 rounded-xl" />
+				<Skeleton class="h-24 rounded-xl" />
+			</div>
+			<Skeleton class="mb-4 h-4 w-40" />
+			<Skeleton class="h-64 w-full rounded-xl" />
+		</div>
+	{:else}
 	<section class="mb-8 rounded-xl border border-border bg-card p-6 shadow-[var(--shadow-xs)]">
 		<div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
 			<div class="flex flex-col items-center justify-center rounded-lg border border-border/60 bg-muted/30 p-6">
@@ -242,4 +259,5 @@
 			</div>
 		{/if}
 	</section>
+	{/if}
 </div>

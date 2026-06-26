@@ -1,9 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from typing import List
 
 from app.database import get_db
 from app.models.area import Area
+from app.models.topic import Topic
 from app.modules.core.api.ownership import (
     apply_learner_filter,
     current_learner_or_401,
@@ -24,7 +25,12 @@ router = APIRouter(prefix="/areas", tags=["areas"], dependencies=[Depends(requir
 
 
 def _get_area_or_404(db: Session, area_id: int) -> Area:
-    area = apply_learner_filter(db.query(Area).filter(Area.id == area_id), Area, db).first()
+    area = (
+        apply_learner_filter(db.query(Area), Area, db)
+        .options(selectinload(Area.topics).selectinload(Topic.books))
+        .filter(Area.id == area_id)
+        .first()
+    )
     if not area:
         raise HTTPException(status_code=404, detail="Area not found")
     return area
@@ -66,6 +72,7 @@ def list_areas(db: Session = Depends(get_db)):
     """List all areas with topic counts."""
     areas = (
         apply_learner_filter(db.query(Area), Area, db)
+        .options(selectinload(Area.topics).selectinload(Topic.books))
         .order_by(Area.sort_order)
         .all()
     )

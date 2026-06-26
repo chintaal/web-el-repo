@@ -61,23 +61,26 @@
 		});
 	});
 
-	let filteredAreas = $derived.by(() => {
-		if (!searchQuery.trim()) return $areas;
+	function filterAreas(list: Area[]) {
+		if (!searchQuery.trim()) return list;
 		const q = searchQuery.toLowerCase();
-		return $areas.filter(
+		return list.filter(
 			(a) =>
 				a.name.toLowerCase().includes(q) ||
 				(a.topics ?? []).some((t) => t.name.toLowerCase().includes(q))
 		);
-	});
+	}
 
-	let totalTopics = $derived.by(() =>
-		$areas.reduce((acc, a) => acc + (a.topics?.length ?? 0), 0)
-	);
+	function countTopics(list: Area[]) {
+		return list.reduce((acc, a) => acc + (a.topics?.length ?? 0), 0);
+	}
 
-	let totalBooks = $derived.by(() =>
-		$areas.reduce((acc, a) => acc + (a.topics ?? []).reduce((s, t) => s + t.book_count, 0), 0)
-	);
+	function countBooks(list: Area[]) {
+		return list.reduce(
+			(acc, a) => acc + (a.topics ?? []).reduce((s, t) => s + t.book_count, 0),
+			0
+		);
+	}
 
 	async function refreshLibrary() {
 		await invalidateAll();
@@ -253,7 +256,7 @@
 			<Skeleton class="h-40 w-full rounded-xl" />
 		</div>
 	</div>
-{:then { unassignedBooks }}
+{:then { areas: loadedAreas, unassignedBooks }}
 
 	<div class="mx-auto max-w-5xl px-6 py-10 pb-20 animate-in">
 
@@ -277,29 +280,29 @@
 				</Button>
 			</div>
 
-			{#if $areas.length > 0}
+			{#if loadedAreas.length > 0}
 				<div class="mt-5 flex items-center gap-4">
 					<div class="flex items-center gap-1.5 text-xs text-muted-foreground">
 						<Layers class="h-3.5 w-3.5" />
-						<span class="tabular-nums font-medium text-foreground">{$areas.length}</span>
-						<span>{$areas.length === 1 ? 'area' : 'areas'}</span>
+						<span class="tabular-nums font-medium text-foreground">{loadedAreas.length}</span>
+						<span>{loadedAreas.length === 1 ? 'area' : 'areas'}</span>
 					</div>
 					<div class="h-3.5 w-px bg-border"></div>
 					<div class="flex items-center gap-1.5 text-xs text-muted-foreground">
-						<span class="tabular-nums font-medium text-foreground">{totalTopics}</span>
-						<span>{totalTopics === 1 ? 'topic' : 'topics'}</span>
+						<span class="tabular-nums font-medium text-foreground">{countTopics(loadedAreas)}</span>
+						<span>{countTopics(loadedAreas) === 1 ? 'topic' : 'topics'}</span>
 					</div>
 					<div class="h-3.5 w-px bg-border"></div>
 					<div class="flex items-center gap-1.5 text-xs text-muted-foreground">
-						<span class="tabular-nums font-medium text-foreground">{totalBooks}</span>
-						<span>{totalBooks === 1 ? 'book' : 'books'}</span>
+						<span class="tabular-nums font-medium text-foreground">{countBooks(loadedAreas)}</span>
+						<span>{countBooks(loadedAreas) === 1 ? 'book' : 'books'}</span>
 					</div>
 				</div>
 			{/if}
 		</header>
 
 		<!-- ── Toolbar ─────────────────────────────────────────────────── -->
-		{#if $areas.length > 0}
+		{#if loadedAreas.length > 0}
 			<div class="mb-6">
 				<div class="relative w-full max-w-xs">
 					<Search class="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/50" />
@@ -314,9 +317,9 @@
 		{/if}
 
 		<!-- ── Areas grid ─────────────────────────────────────────────── -->
-		{#if filteredAreas.length > 0}
+		{#if filterAreas(loadedAreas).length > 0}
 			<section class="mb-12 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Areas">
-				{#each filteredAreas as area (area.id)}
+				{#each filterAreas(loadedAreas) as area (area.id)}
 					{@const bookCount = areaBookCount(area)}
 					{@const topicCount = (area.topics ?? []).length}
 					<button
@@ -387,7 +390,7 @@
 				{/each}
 			</section>
 
-		{:else if $areas.length === 0}
+		{:else if loadedAreas.length === 0}
 			<div class="mb-12 flex flex-col items-center py-20 text-center">
 				<div class="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-border/60 bg-gradient-to-b from-muted/60 to-muted">
 					<BookOpen class="h-7 w-7 text-muted-foreground/50" />

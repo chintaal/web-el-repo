@@ -71,6 +71,7 @@ docker-compose.override.yml
 
 backend.log
 frontend.log
+logs/local-dev/
 *.log
 
 # Local devops backup snapshots (created by reorg; safe to delete)

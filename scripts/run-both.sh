@@ -251,13 +251,11 @@ echo "📦 Setting up backend..."
 
 cd "$SCRIPT_DIR/backend"
 
-# Check if poetry virtual environment exists and is valid
-VENV_PATH=$(poetry env info --path 2>/dev/null || echo "")
-
-if [ -z "$VENV_PATH" ] || [ ! -d "$VENV_PATH" ]; then
-    echo "  → Creating virtual environment..."
-    poetry env use python3
-fi
+# Use Python 3.11/3.12 — not system python3 (often 3.13+ which breaks pydub/litellm)
+# shellcheck source=resolve-python.sh
+source "$SCRIPT_DIR/scripts/resolve-python.sh"
+PY_BACKEND="$(resolve_python 3.14)" || { echo "❌ Need Python 3.11 or 3.12. brew install python@3.12"; exit 1; }
+poetry env use "$PY_BACKEND"
 
 # Always run poetry install to ensure dependencies are up to date
 echo "  → Installing/updating Python dependencies..."

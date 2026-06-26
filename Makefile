@@ -18,7 +18,7 @@ POETRY         := export PATH="$$HOME/.local/bin:$$PATH" && poetry
 	update-parsers update-containers update-own-containers pull-images \
 	postgres-up docker-up docker-down docker-logs logs logs-% \
 	ps status urls shell shell-% containers-clean \
-	dev-backend dev-frontend dev-both dev-native \
+	dev-backend dev-frontend dev-both dev-native dev-local \
 	build test test-all test-frontend test-di \
 	lint lint-frontend fmt check-frontend \
 	migrate migrate-create db-reset \
@@ -78,6 +78,7 @@ help:
 	@echo "    make dev-backend            FastAPI on :8039 with reload"
 	@echo "    make dev-frontend           SvelteKit on :5173 with HMR"
 	@echo "    make dev-both               Backend + frontend together (run-both.sh)"
+	@echo "    make dev-local              Full native stack, no Docker (run-local.sh)"
 	@echo "    make di-dev                 Document intelligence on :8040"
 	@echo ""
 	@echo "  Database"
@@ -140,11 +141,11 @@ setup-local:
 
 install:
 	@echo "Installing backend dependencies..."
-	@cd backend && $(POETRY) install
+	@cd backend && PY=$$(bash ../scripts/resolve-python.sh 3.14) && $(POETRY) env use $$PY && $(POETRY) install
 	@echo "Installing document-intelligence dependencies..."
-	@cd document-intelligence && $(POETRY) install --extras parsers
+	@cd document-intelligence && PY=$$(bash ../scripts/resolve-python.sh 3.13) && $(POETRY) env use $$PY && $(POETRY) install
 	@echo "Installing anki-svc dependencies..."
-	@cd anki-svc && $(POETRY) install
+	@cd anki-svc && PY=$$(bash ../scripts/resolve-python.sh 3.14) && $(POETRY) env use $$PY && $(POETRY) install
 	@echo "Installing frontend dependencies..."
 	@cd frontend && npm install
 
@@ -299,6 +300,9 @@ dev-frontend:
 
 dev-both dev-native:
 	@./scripts/run-both.sh
+
+dev-local:
+	@./scripts/run-local.sh
 
 # ── Production bundles (host) ─────────────────────────────────────────────────
 

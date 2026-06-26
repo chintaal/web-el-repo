@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from typing import List
 
@@ -78,13 +78,18 @@ def create_topic(topic_in: TopicCreate, db: Session = Depends(get_db)):
 
 
 @router.get("/", response_model=List[TopicResponse])
-def list_topics(area_id: int = None, db: Session = Depends(get_db)):
+def list_topics(
+    area_id: int = None,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(500, ge=1, le=1000),
+    db: Session = Depends(get_db),
+):
     """List topics, optionally filtered by area."""
     query = apply_learner_filter(db.query(Topic), Topic, db)
     if area_id is not None:
         _get_area_or_404(db, area_id)
         query = query.filter(Topic.area_id == area_id)
-    return query.order_by(Topic.sort_order).all()
+    return query.order_by(Topic.sort_order).offset(skip).limit(limit).all()
 
 
 @router.get("/{topic_id}", response_model=TopicDetailResponse)

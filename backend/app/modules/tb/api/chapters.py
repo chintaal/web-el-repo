@@ -90,6 +90,8 @@ def list_chapters(
     book_id: int = Query(...),
     level: Optional[int] = Query(None, ge=0, le=3),
     parent_id: Optional[int] = Query(None),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(2000, ge=1, le=10000),
     db: Session = Depends(get_db),
 ):
     """List chapters, optionally filtered by level or parent."""
@@ -99,7 +101,8 @@ def list_chapters(
         query = query.filter(Chapter.level == level)
     if parent_id is not None:
         query = query.filter(Chapter.parent_id == parent_id)
-    return [chapter_to_response(ch) for ch in query.order_by(Chapter.order).all()]
+    chapters = query.order_by(Chapter.order).offset(skip).limit(limit).all()
+    return [chapter_to_response(ch) for ch in chapters]
 
 
 @router.get("/{chapter_id}", response_model=ChapterResponse)

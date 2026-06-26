@@ -26,6 +26,8 @@
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import LayoutList from '@lucide/svelte/icons/layout-list';
 	import Layers from '@lucide/svelte/icons/layers';
+	import Scissors from '@lucide/svelte/icons/scissors';
+	import Zap from '@lucide/svelte/icons/zap';
 	import FileText from '@lucide/svelte/icons/file-text';
 
 	// Route-local state model:
@@ -263,9 +265,17 @@
 							<LayoutList class="size-3.5" />
 							Chapters
 						</Button>
+						<Button size="sm" variant="outline" onclick={() => goto(`/tb/books/${book.id}/pdf-cutter`)}>
+							<Scissors class="size-3.5" />
+							PDF Cutter
+						</Button>
+						<Button size="sm" variant="outline" onclick={() => goto(`/tb/books/${book.id}/auto-cutter`)}>
+							<Zap class="size-3.5" />
+							Auto-Cutter
+						</Button>
 						<Button size="sm" variant="outline" onclick={() => goto(`/tb/books/${book.id}/anki-builder`)}>
 							<Layers class="size-3.5" />
-							Ankify
+							Export
 						</Button>
 						<div class="flex-1"></div>
 						<Button variant="ghost" size="icon" class="size-8" title="Rename" onclick={() => { editingBook = book.id; editBookTitle = book.title; }}>

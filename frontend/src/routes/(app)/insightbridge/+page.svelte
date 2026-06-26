@@ -25,11 +25,13 @@
 
 	let { data } = $props();
 
-	let insights = $state<InsightFeedItem[]>(data.insights);
-	let pageError = $state<string | null>(data.loadError);
-	let refreshing = $state(false);
+	let refreshedInsights = $state<InsightFeedItem[] | null>(null);
 	let refreshError = $state<string | null>(null);
+	let refreshing = $state(false);
 	let lastUpdated = $state(new Date());
+
+	const insights = $derived(refreshedInsights ?? data.insights);
+	const pageError = $derived(data.loadError);
 
 	const iconMap: Record<InsightFeedItem['iconKey'], Component> = {
 		'book-open': BookOpen,
@@ -59,8 +61,8 @@
 		refreshing = true;
 		refreshError = null;
 		try {
-			insights = await loadInsightFeed();
-			pageError = null;
+			refreshedInsights = await loadInsightFeed();
+			refreshError = null;
 			lastUpdated = new Date();
 		} catch (err) {
 			refreshError = err instanceof Error ? err.message : 'Failed to refresh insights';

@@ -31,7 +31,9 @@
 	import Send from '@lucide/svelte/icons/send';
 	import Wifi from '@lucide/svelte/icons/wifi';
 	import WifiOff from '@lucide/svelte/icons/wifi-off';
+	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import WorkspaceStepFrame from '$lib/tb/components/WorkspaceStepFrame.svelte';
+	import { goto } from '$app/navigation';
 
 	let { data } = $props<{ data: PageData }>();
 
@@ -138,6 +140,13 @@
 >
 <main class="px-6 py-8">
 	<div class="space-y-6">
+
+		<div class="flex justify-end">
+			<Button variant="outline" size="sm" onclick={() => goto(`/tb/ankify/${data.bookId}`)} class="gap-2">
+				<ExternalLink class="h-3.5 w-3.5" />
+				Open cut editor
+			</Button>
+		</div>
 
 		<!-- Scope Control -->
 		<Card.Root>

@@ -15,6 +15,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.middleware.gzip import GZipMiddleware
 from app.config import settings
 from app.auth.dependencies import require_current_learner
 
@@ -144,8 +145,15 @@ class RequestMiddleware(BaseHTTPMiddleware):
             duration_ms = (time.monotonic() - start) * 1000
             response.headers["x-request-id"] = request_id
             if request.url.path not in ("/health", "/docs", "/openapi.json"):
-                _request_logger.info(
-                    "%s %s %d %.0fms rid=%s",
+                log_fn = (
+                    _request_logger.warning
+                    if duration_ms >= settings.SLOW_REQUEST_MS
+                    else _request_logger.info
+                )
+                prefix = "SLOW " if duration_ms >= settings.SLOW_REQUEST_MS else ""
+                log_fn(
+                    "%s%s %s %d %.0fms rid=%s",
+                    prefix,
                     request.method, request.url.path,
                     response.status_code, duration_ms, request_id,
                 )
@@ -193,6 +201,7 @@ async def global_exception_handler(request: Request, exc: Exception) -> JSONResp
     )
 
 
+app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(RequestMiddleware)
 
 _origins = [
@@ -251,14 +260,13 @@ def root():
 
 @app.get("/health")
 def health_check():
-    from app.database import SessionLocal
+    from app.database import engine
     from sqlalchemy import text
 
     db_ok = False
     try:
-        db = SessionLocal()
-        db.execute(text("SELECT 1"))
-        db.close()
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
         db_ok = True
     except Exception:
         pass

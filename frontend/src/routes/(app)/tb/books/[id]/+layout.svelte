@@ -15,6 +15,9 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Files from '@lucide/svelte/icons/files';
 	import Network from '@lucide/svelte/icons/network';
+	import Scissors from '@lucide/svelte/icons/scissors';
+	import Zap from '@lucide/svelte/icons/zap';
+	import Package from '@lucide/svelte/icons/package';
 	import TextbookWorkspaceStepper, {
 		type WorkspaceStepId
 	} from '$lib/tb/components/TextbookWorkspaceStepper.svelte';
@@ -153,8 +156,17 @@
 			</div>
 
 			<!-- Secondary utilities -->
-			<nav class="flex items-center gap-1 border-t border-border/50 px-5 py-1.5">
+			<nav class="flex flex-wrap items-center gap-1 border-t border-border/50 px-5 py-1.5">
 				<span class="mr-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground/60">Tools</span>
+				<button class="nav-pill text-xs" onclick={() => goto(`/tb/books/${bookId}/pdf-cutter`)}>
+					<Scissors class="h-3 w-3" />PDF Cutter
+				</button>
+				<button class="nav-pill text-xs" onclick={() => goto(`/tb/books/${bookId}/auto-cutter`)}>
+					<Zap class="h-3 w-3" />Auto-Cutter
+				</button>
+				<button class="nav-pill text-xs" onclick={() => goto(`/tb/books/${bookId}/ankify`)}>
+					<Package class="h-3 w-3" />Cut Editor
+				</button>
 				<button class="nav-pill text-xs" onclick={() => goto(`/tb/books/${bookId}/splits`)}>
 					<Files class="h-3 w-3" />Splits
 				</button>

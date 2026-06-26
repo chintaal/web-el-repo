@@ -69,6 +69,13 @@ class Settings(BaseSettings):
     BACKEND_DEBUG: bool = False
     BACKEND_WORKERS: int = 1
     BACKEND_DI_PARSE_TIMEOUT_SECONDS: int = 840
+    SLOW_REQUEST_MS: int = 500
+
+    # Database connection pool — override in production for higher concurrency
+    DB_POOL_SIZE: int = 5
+    DB_MAX_OVERFLOW: int = 10
+    DB_POOL_TIMEOUT: int = 30
+    DB_POOL_RECYCLE: int = 1800
 
     # Storage — local fallback; set GCS_BUCKET_NAME to use Cloud Storage
     UPLOAD_DIR: Path = Path("./uploads")

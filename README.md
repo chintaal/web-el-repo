@@ -51,6 +51,12 @@ make dev-frontend   # terminal 2
 
 Or use `./scripts/run-both.sh` to start backend + frontend together.
 
+For the **full native stack** (DI, anki-svc, backend, frontend — no Docker):
+
+```bash
+make dev-local   # or ./scripts/run-local.sh
+```
+
 ## API surface
 
 - `/tb/*` — textbook pipeline (books, chapters, cuts, cards, anki, margins, templates, pdf, auto-cutter, tree, etc.), requires a learner JWT.
