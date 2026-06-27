@@ -17,11 +17,18 @@
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import Settings2 from '@lucide/svelte/icons/settings-2';
 	import Plus from '@lucide/svelte/icons/plus';
+	import X from '@lucide/svelte/icons/x';
 
 	interface Props {
+		open?: boolean;
+		onOpenChange?: (open: boolean) => void;
 		onOpenManager?: () => void;
 	}
-	let { onOpenManager }: Props = $props();
+	let { open = false, onOpenChange, onOpenManager }: Props = $props();
+
+	function closeMobile() {
+		onOpenChange?.(false);
+	}
 
 	let collapsed = $state<Set<number>>(new Set());
 	let checked = $state<Set<number>>(new Set());
@@ -93,7 +100,7 @@
 	function quickActionClass(active: boolean) {
 		return active
 			? 'rounded-full bg-primary/10 px-2.5 py-1 font-medium text-primary'
-			: 'rounded-full px-2.5 py-1 text-muted-foreground transition hover:bg-sidebar-accent hover:text-sidebar-foreground';
+			: 'rounded-full px-2.5 py-1 text-muted-foreground transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-foreground';
 	}
 
 	let quickCheckState = $derived.by(() => {
@@ -210,8 +217,20 @@
 	}
 </script>
 
+{#if open}
+	<button
+		type="button"
+		class="fixed inset-0 z-40 bg-background/60 backdrop-blur-[2px] transition-opacity duration-200 lg:hidden"
+		aria-label="Close chapter sidebar"
+		onclick={closeMobile}
+	></button>
+{/if}
+
 <aside
-	class="sticky top-0 flex h-screen w-72 shrink-0 flex-col overflow-y-auto border-r bg-sidebar"
+	class="book-chapter-sidebar flex h-svh w-[var(--sidebar-width)] shrink-0 flex-col overflow-hidden border-r bg-sidebar transition-transform duration-200 ease-out fixed inset-y-0 left-0 z-50 lg:static lg:z-auto {open
+		? 'translate-x-0'
+		: '-translate-x-full'} lg:translate-x-0"
+	aria-label="Chapter structure"
 >
 	<div class="px-4 pb-3 pt-4">
 		<div class="mb-1 flex items-center gap-2.5">
@@ -223,13 +242,22 @@
 			</span>
 			{#if onOpenManager}
 				<button
+					type="button"
 					title="Manage Chapters"
-					class="ml-auto shrink-0 rounded-lg p-1.5 text-muted-foreground transition hover:bg-sidebar-accent hover:text-foreground"
+					class="ml-auto shrink-0 rounded-lg p-1.5 text-muted-foreground transition-colors duration-150 hover:bg-sidebar-accent hover:text-foreground"
 					onclick={() => onOpenManager?.()}
 				>
 					<Settings2 class="size-3.5" />
 				</button>
 			{/if}
+			<button
+				type="button"
+				class="shrink-0 rounded-lg p-1.5 text-muted-foreground transition-colors duration-150 hover:bg-sidebar-accent hover:text-foreground lg:hidden"
+				aria-label="Close chapter sidebar"
+				onclick={closeMobile}
+			>
+				<X class="size-3.5" />
+			</button>
 		</div>
 		<p class="ml-[38px] text-[11px] text-sidebar-foreground/50">
 			{quantify($workspace.book?.total_pages ?? 0, 'page')} · {$workspace.stats?.total ?? 0}
@@ -322,7 +350,7 @@
 						onclick={() => (excludedGroupCollapsed = !excludedGroupCollapsed)}
 					>
 						<ChevronRight
-							class="size-3 transition-transform {excludedGroupCollapsed ? '' : 'rotate-90'}"
+							class="sidebar-chevron size-3 {excludedGroupCollapsed ? '' : 'rotate-90'}"
 						/>
 						Others
 						<span class="text-[10px] normal-case tracking-normal text-muted-foreground/70">
@@ -379,6 +407,7 @@
 			class="sidebar-row group mx-1"
 			data-active={isActive}
 			data-selected={isChecked}
+			data-current={isSelected}
 			data-excluded={isExcluded}
 			style="padding-left: {6 + depth * 14}px"
 			onclick={() => activateChapter(node)}
@@ -397,7 +426,7 @@
 					}}
 				>
 					<ChevronRight
-						class="size-3 text-sidebar-foreground/40 transition-transform {isCollapsed ? '' : 'rotate-90'}"
+						class="sidebar-chevron size-3 text-sidebar-foreground/40 {isCollapsed ? '' : 'rotate-90'}"
 					/>
 				</button>
 			{:else}
@@ -469,8 +498,9 @@
 
 			{#if !isExcluded}
 				<button
+					type="button"
 					title="Open chapter workspace"
-					class="shrink-0 rounded-md p-1 transition hover:bg-primary/10 {isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'}"
+					class="shrink-0 rounded-md p-1 transition-opacity duration-150 hover:bg-primary/10 {isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'}"
 					onclick={(event) => {
 						event.stopPropagation();
 						goto(`/tb/books/${$workspace.book?.id}/chapter/${node.id}`);
@@ -479,8 +509,9 @@
 					<BookOpen class="size-3 text-primary/70" />
 				</button>
 				<button
+					type="button"
 					title="Open in cutter"
-					class="shrink-0 rounded-md p-1 transition hover:bg-primary/10 {isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'}"
+					class="shrink-0 rounded-md p-1 transition-opacity duration-150 hover:bg-primary/10 {isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'}"
 					onclick={(event) => {
 						event.stopPropagation();
 						goto(

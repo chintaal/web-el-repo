@@ -13,7 +13,11 @@ import type { Cut } from '$lib/api/types';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-export type EditorTool = 'select' | 'draw' | 'pan';
+export type EditorTool = 'select' | 'draw' | 'pan' | 'region-rect' | 'region-poly' | 'region-tri';
+/** Top-level document mode shared by the unified editor shell (Cuts canvas vs Knowledge-Tree canvas). */
+export type EditorMode = 'cuts' | 'tree';
+/** Interaction context within cuts mode: editing cut boxes vs annotating Q/A regions on a selected cut. */
+export type InteractionMode = 'edit' | 'region-annotate';
 export type DrawMode = 'click-drag' | 'double-click' | 'continuous';
 export type SectionDrawMode = 'front' | 'back' | 'exclude';
 export type ResizeEdge = 'top' | 'bottom' | 'left' | 'right' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
@@ -57,6 +61,10 @@ export interface MoveState {
 export interface EditorState {
 	/** Active tool. */
 	tool: EditorTool;
+	/** Top-level document mode: cut-based canvas vs knowledge-tree canvas. */
+	mode: EditorMode;
+	/** Interaction context within cuts mode: edit cut boxes vs annotate Q/A regions. */
+	interactionMode: InteractionMode;
 	/** Section type for newly drawn cuts. */
 	sectionDrawMode: SectionDrawMode;
 	/** How clicks create cuts. */
@@ -107,6 +115,8 @@ function createEditorStore() {
 
 	const blank: EditorState = {
 		tool: 'select',
+		mode: 'cuts',
+		interactionMode: 'edit',
 		sectionDrawMode: 'front',
 		drawMode: 'click-drag',
 		enabled: true,
@@ -133,7 +143,7 @@ function createEditorStore() {
 			update(s => ({
 				...s,
 				tool,
-				showCrosshair: tool === 'draw',
+				showCrosshair: tool === 'draw' || tool.startsWith('region-'),
 				// Cancel any in-progress interactions
 				draw: { ...blankDraw },
 				resize: { ...blankResize },
@@ -151,6 +161,16 @@ function createEditorStore() {
 
 		setDrawMode(mode: DrawMode) {
 			update(s => ({ ...s, drawMode: mode }));
+		},
+
+		/** Switch the top-level document mode (cuts canvas vs knowledge-tree canvas). */
+		setMode(mode: EditorMode) {
+			update(s => ({ ...s, mode }));
+		},
+
+		/** Switch the interaction context within cuts mode (edit vs region-annotate). */
+		setInteractionMode(interactionMode: InteractionMode) {
+			update(s => ({ ...s, interactionMode }));
 		},
 
 		setSnapEnabled(enabled: boolean) {
@@ -311,3 +331,5 @@ export const isDrawing = derived(editorStore, ($s) => $s.draw.active);
 export const isResizing = derived(editorStore, ($s) => $s.resize.active);
 export const isMoving = derived(editorStore, ($s) => $s.move.active);
 export const isEditorEnabled = derived(editorStore, ($s) => $s.enabled);
+export const editorMode = derived(editorStore, ($s) => $s.mode);
+export const interactionMode = derived(editorStore, ($s) => $s.interactionMode);

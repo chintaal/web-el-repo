@@ -7,6 +7,7 @@
 		excludedPageSet,
 		totalCardCount
 	} from '$lib/tb/stores/bookWorkspace';
+	import { allCuts } from '$lib/tb/stores/cutStore';
 	import type { ChapterTreeNode } from '$lib/api/client';
 	import { apiClient } from '$lib/api/client';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -101,7 +102,7 @@
 				for (let p = node.start_page; p <= node.end_page; p++) simPages.add(p);
 			}
 		}
-		const simCount = estimateCardCount($workspace.cuts, simPages);
+		const simCount = estimateCardCount($allCuts, simPages);
 		return { before: currentCardCount, after: simCount, removed: currentCardCount - simCount };
 	});
 

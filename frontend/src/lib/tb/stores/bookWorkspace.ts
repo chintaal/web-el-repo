@@ -37,7 +37,7 @@ import type { BookDetail, ChapterTreeNode, ChapterStats, Cut } from '$lib/api/cl
 import { apiClient } from '$lib/api/client';
 import { triggerBlobDownload } from '$lib/utils/file-download';
 import { toast } from '$lib/stores/toast';
-import { cutStore } from '$lib/tb/stores/cutStore';
+import { cutStore, allCuts } from '$lib/tb/stores/cutStore';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -64,7 +64,7 @@ export interface WorkspaceState {
 	book: BookDetail | null;
 	tree: ChapterTreeNode[];
 	stats: ChapterStats | null;
-	cuts: Cut[];
+	// Cuts live solely in cutStore (single source of truth); read via the `allCuts` derived store.
 	activeChapterId: number | null;
 	readingChapterId: number | null;
 	previewMode: PreviewMode;
@@ -393,7 +393,6 @@ function createWorkspaceStore() {
 		book: null,
 		tree: [],
 		stats: null,
-		cuts: [],
 		activeChapterId: null,
 		readingChapterId: null,
 		previewMode: 'merged',
@@ -439,7 +438,6 @@ function createWorkspaceStore() {
 				book,
 				tree,
 				stats,
-				cuts,
 				activeChapterId: previewState.activeChapterId,
 				readingChapterId: previewState.activeChapterId,
 				previewMode: previewState.previewMode,
@@ -480,7 +478,6 @@ function createWorkspaceStore() {
 						...s,
 						tree,
 						stats,
-						cuts,
 						loading: false,
 						activeChapterId: previewState.activeChapterId,
 						readingChapterId: getStableReadingChapterId(
@@ -586,7 +583,6 @@ function createWorkspaceStore() {
 				book,
 				tree,
 				stats,
-				cuts,
 				activeChapterId: previewState.activeChapterId,
 				readingChapterId: previewState.activeChapterId,
 				previewMode: previewState.previewMode,
@@ -600,26 +596,6 @@ function createWorkspaceStore() {
 				loading: false,
 				error: ''
 			});
-		},
-
-		/** Update a single cut's fields in local state (optimistic). */
-		updateCutLocally(cutId: number, updates: Partial<Cut>) {
-			let newCuts: Cut[] = [];
-			update((s) => {
-				newCuts = s.cuts.map((c) => (c.id === cutId ? { ...c, ...updates } : c));
-				return { ...s, cuts: newCuts };
-			});
-			cutStore.setCuts(newCuts);
-		},
-
-		/** Remove a single cut from local state (optimistic). */
-		removeCutLocally(cutId: number) {
-			let newCuts: Cut[] = [];
-			update((s) => {
-				newCuts = s.cuts.filter((c) => c.id !== cutId);
-				return { ...s, cuts: newCuts };
-			});
-			cutStore.setCuts(newCuts);
 		},
 
 		/** Keep only the selected chapter subtrees included. */
@@ -818,40 +794,10 @@ function createWorkspaceStore() {
 		},
 
 		/** Delete cuts on specified pages (used for cleanup after exclusion).
-		 *  Optimistically removes locally, then deletes in parallel on the server.
-		 *  Reverts local removal if any server delete fails. */
+		 *  Delegates to cutStore — the single source of truth for cut data — which
+		 *  optimistically removes the cuts and reverts on server failure. */
 		async deleteCutsOnPages(pages: Set<number>) {
-			let cutsToDelete: Cut[] = [];
-			const unsub = subscribe((s) => {
-				cutsToDelete = s.cuts.filter((c) => pages.has(c.page_number));
-			});
-			unsub();
-			if (cutsToDelete.length === 0) return;
-
-			// Optimistic: bulk-remove cuts locally in one update (avoids N individual setCuts calls)
-			const deleteIds = new Set(cutsToDelete.map((c) => c.id));
-			let newCuts: Cut[] = [];
-			update((s) => {
-				newCuts = s.cuts.filter((c) => !deleteIds.has(c.id));
-				return { ...s, cuts: newCuts };
-			});
-			cutStore.setCuts(newCuts);
-
-			try {
-				await Promise.all(cutsToDelete.map((cut) => apiClient.deleteCut(cut.id)));
-			} catch (e: unknown) {
-				// Revert: restore the optimistically removed cuts
-				let revertedCuts: Cut[] = [];
-				update((s) => {
-					revertedCuts = [...s.cuts, ...cutsToDelete];
-					return {
-						...s,
-						cuts: revertedCuts,
-						error: e instanceof Error ? e.message : 'Failed to delete cuts on excluded pages'
-					};
-				});
-				cutStore.setCuts(revertedCuts);
-			}
+			await cutStore.deleteCutsOnPages(pages);
 		}
 	};
 }
@@ -1003,14 +949,14 @@ export const inclusionMap = derived(workspace, ($ws) => {
 /** Cuts grouped by chapter (keyed by chapter ID).
  *  A cut belongs to a chapter if its page_number falls within [start_page, end_page].
  *  Cuts remain local to each chapter for independent editing and export. */
-export const chapterCutsMap = derived(workspace, ($ws) => {
+export const chapterCutsMap = derived([workspace, allCuts], ([$ws, $cuts]) => {
 	const flat = flatTree($ws.tree);
 	const map: Record<number, Cut[]> = {};
 	for (const ch of flat) {
 		map[ch.id] = [];
 	}
 	// Assign each cut to the most specific (deepest/smallest-range) chapter
-	for (const cut of $ws.cuts) {
+	for (const cut of $cuts) {
 		let bestMatch: ChapterTreeNode | null = null;
 		for (const ch of flat) {
 			if (cut.page_number >= ch.start_page && cut.page_number <= ch.end_page) {
@@ -1030,8 +976,8 @@ export const chapterCutsMap = derived(workspace, ($ws) => {
 export const excludedPageSet = derived(workspace, ($ws) => getExcludedPages($ws.tree));
 
 /** Estimated total Anki card count (excluding cards on excluded pages). */
-export const totalCardCount = derived(workspace, ($ws) =>
-	estimateCardCount($ws.cuts, getExcludedPages($ws.tree))
+export const totalCardCount = derived([workspace, allCuts], ([$ws, $cuts]) =>
+	estimateCardCount($cuts, getExcludedPages($ws.tree))
 );
 
 /** Chapters that have been split into individual PDFs. */

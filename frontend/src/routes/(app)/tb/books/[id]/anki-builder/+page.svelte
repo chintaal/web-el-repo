@@ -15,6 +15,7 @@
 		downloadChapterDeck,
 		downloadMegaDeck
 	} from '$lib/tb/stores/bookWorkspace';
+	import { allCuts } from '$lib/tb/stores/cutStore';
 	import { apiClient } from '$lib/api/client';
 	import { toast } from '$lib/stores/toast';
 	import type { PageData } from './$types';
@@ -333,7 +334,7 @@
 						<Button
 							variant="outline"
 							size="sm"
-							onclick={() => downloadChapterDeck(data.bookId, chapter.id, chapter.title, $workspace.cuts)}
+							onclick={() => downloadChapterDeck(data.bookId, chapter.id, chapter.title, $allCuts)}
 							class="gap-1.5"
 						>
 							<Download class="h-3.5 w-3.5" />

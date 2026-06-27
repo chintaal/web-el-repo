@@ -5,6 +5,7 @@
 		splitProcessingUnitList,
 		type PipelineStep
 	} from '$lib/tb/stores/bookWorkspace';
+	import { allCuts } from '$lib/tb/stores/cutStore';
 	import Check from '@lucide/svelte/icons/check';
 	import Search from '@lucide/svelte/icons/search';
 	import Scissors from '@lucide/svelte/icons/scissors';
@@ -38,7 +39,7 @@
 	function isComplete(id: PipelineStep) {
 		if (id === 'detect') return $chapterList.length > 0;
 		if (id === 'split') return $splitProcessingUnitList.length > 0;
-		if (id === 'cuts') return $workspace.cuts.length > 0;
+		if (id === 'cuts') return $allCuts.length > 0;
 		// auto-detect and export don't have intrinsic completion
 		return ORDER[id] < ORDER[$workspace.pipelineStep];
 	}

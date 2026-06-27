@@ -12,6 +12,7 @@
 		excludedPageSet,
 		estimateCardCount
 	} from '$lib/tb/stores/bookWorkspace';
+	import { allCuts } from '$lib/tb/stores/cutStore';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
@@ -28,7 +29,7 @@
 	let excludedChapterCount = $derived($chapterList.filter(n => n.excluded).length);
 	let splitCount = $derived($splitProcessingUnitList.length);
 	let excludedPages = $derived($excludedPageSet);
-	let activeCuts = $derived($workspace.cuts.filter((c) => !excludedPages.has(c.page_number)));
+	let activeCuts = $derived($allCuts.filter((c) => !excludedPages.has(c.page_number)));
 	let cardCount = $derived(estimateCardCount(activeCuts));
 </script>
 
@@ -125,7 +126,7 @@
 		<Button variant="outline" onclick={() => workspace.setStep('cuts')} class="gap-1.5">
 			<ChevronLeft class="h-4 w-4" />Back to Cuts
 		</Button>
-		{#if $workspace.cuts.length > 0}
+		{#if $allCuts.length > 0}
 			<div class="flex-1"></div>
 			<Button variant="ghost" onclick={() => workspace.setStep('export')} class="gap-1.5 text-muted-foreground">
 				Continue to Export <ChevronRight class="h-4 w-4" />

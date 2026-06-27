@@ -10,6 +10,7 @@
 	import type { Cut } from '$lib/api/client';
 	import { toast } from '$lib/stores/toast';
 	import { workspace, estimateCardCount, chapterList, excludedPageSet, downloadChapterDeck } from '$lib/tb/stores/bookWorkspace';
+	import { cutStore, allCuts } from '$lib/tb/stores/cutStore';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import * as Alert from '$lib/components/ui/alert/index.js';
@@ -33,12 +34,12 @@
 
 	// ── Derived state ────────────────────────────────────────────────────────
 	let excludedPages = $derived($excludedPageSet);
-	let activeCuts = $derived($workspace.cuts.filter((c) => !excludedPages.has(c.page_number)));
+	let activeCuts = $derived($allCuts.filter((c) => !excludedPages.has(c.page_number)));
 	let frontCuts = $derived(activeCuts.filter((c) => c.section_type === 'front').length);
 	let backCuts = $derived(activeCuts.filter((c) => c.section_type === 'back').length);
 	let excludedCuts = $derived(activeCuts.filter((c) => c.section_type === 'exclude').length);
 	let cardCount = $derived(estimateCardCount(activeCuts));
-	let excludedChapterCutCount = $derived($workspace.cuts.length - activeCuts.length);
+	let excludedChapterCutCount = $derived($allCuts.length - activeCuts.length);
 
 	let expandedCutsChapters = $state<Set<string>>(new Set());
 
@@ -49,7 +50,7 @@
 		const assigned = new Set<number>();
 
 		for (const chapter of chaptersDescLevel) {
-			const chapterCuts = $workspace.cuts.filter(
+			const chapterCuts = $allCuts.filter(
 				(c) => !assigned.has(c.id) && c.page_number >= chapter.start_page && c.page_number <= chapter.end_page
 			);
 			if (chapterCuts.length > 0 || chapter.excluded) {
@@ -59,7 +60,7 @@
 			}
 		}
 
-		const ungrouped = $workspace.cuts.filter((c) => !assigned.has(c.id));
+		const ungrouped = $allCuts.filter((c) => !assigned.has(c.id));
 		if (ungrouped.length > 0) {
 			groups.push({ chapter: null, cuts: ungrouped.sort((a, b) => a.section_order - b.section_order), label: 'Ungrouped', isExcluded: false });
 		}
@@ -96,8 +97,8 @@
 				back_text: editForm.back_text || undefined,
 				tags: editForm.tags || undefined
 			};
-			await apiClient.updateCut(cutId, updates);
-			workspace.updateCutLocally(cutId, updates);
+			cutStore.updateCut(cutId, updates);
+			await cutStore.flush();
 			editingCutId = null;
 			toast.success('Cut updated');
 		} catch { toast.error('Failed to save cut'); }
@@ -116,16 +117,14 @@
 		const idx = order.indexOf(cut.section_type);
 		const next = order[(idx + 1) % 3];
 		try {
-			await apiClient.updateCut(cut.id, { section_type: next });
-			workspace.updateCutLocally(cut.id, { section_type: next });
+			cutStore.updateCut(cut.id, { section_type: next });
+			await cutStore.flush();
 		} catch { toast.error('Failed to update cut type'); }
 	}
 
 	async function handleDeleteCut(cutId: number) {
-		try {
-			await apiClient.deleteCut(cutId);
-			workspace.removeCutLocally(cutId);
-		} catch { toast.error('Failed to delete cut'); }
+		const ok = await cutStore.deleteCut(cutId);
+		if (!ok) toast.error('Failed to delete cut');
 	}
 
 	let clearConfirmOpen = $state(false);
@@ -178,7 +177,7 @@
 				View and edit cut annotations by chapter. Click a type badge to cycle front → back → exclude.
 			</p>
 		</div>
-		{#if $workspace.cuts.length > 0}
+		{#if $allCuts.length > 0}
 			<Button variant="outline" size="sm" class="shrink-0 text-destructive" onclick={() => clearConfirmOpen = true}>
 				Clear All
 			</Button>
@@ -211,7 +210,7 @@
 		<Button variant="outline" size="sm" onclick={() => goto(`/tb/books/${bookId}/pdf-cutter?page=1`)} class="gap-1.5">
 			<Scissors class="h-3.5 w-3.5" />PDF Cutter
 		</Button>
-		{#if $workspace.cuts.length > 0}
+		{#if $allCuts.length > 0}
 			<Button variant="outline" size="sm" onclick={exportAsZip} disabled={isZipExporting} class="gap-1.5 ml-auto">
 				{#if isZipExporting}
 					<Loader2 class="h-3.5 w-3.5 animate-spin" />
@@ -223,7 +222,7 @@
 		{/if}
 	</div>
 
-	{#if $workspace.cuts.length === 0}
+	{#if $allCuts.length === 0}
 		<Alert.Root>
 			<AlertTriangle class="h-4 w-4" />
 			<Alert.Description>
@@ -275,7 +274,7 @@
 								<Button size="sm" variant="ghost" onclick={() => goto(`/tb/books/${bookId}/pdf-cutter?page=${group.chapter?.start_page}&chapter=${encodeURIComponent(group.chapter?.title ?? '')}`)}>
 									<Scissors class="h-3.5 w-3.5" />
 								</Button>
-								<Button size="sm" variant="ghost" onclick={() => group.chapter && downloadChapterDeck(bookId, group.chapter.id, group.chapter.title, $workspace.cuts)}>
+								<Button size="sm" variant="ghost" onclick={() => group.chapter && downloadChapterDeck(bookId, group.chapter.id, group.chapter.title, $allCuts)}>
 									<Download class="h-3.5 w-3.5" />
 								</Button>
 							{/if}
@@ -375,7 +374,7 @@
 		</div>
 	{/if}
 
-	{#if $workspace.cuts.length > 0}
+	{#if $allCuts.length > 0}
 		<!-- Action bar -->
 		<div class="flex items-center gap-3">
 			<Button variant="outline" onclick={() => workspace.setStep('auto-detect')} class="gap-1.5">
@@ -397,7 +396,7 @@
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="rounded-lg border bg-background p-6 shadow-lg max-w-sm" onclick={(e) => e.stopPropagation()}>
 			<h3 class="text-lg font-semibold">Delete all cuts?</h3>
-			<p class="mt-2 text-sm text-muted-foreground">This will permanently delete all {$workspace.cuts.length} cuts. This action cannot be undone.</p>
+			<p class="mt-2 text-sm text-muted-foreground">This will permanently delete all {$allCuts.length} cuts. This action cannot be undone.</p>
 			<div class="mt-4 flex justify-end gap-2">
 				<Button variant="outline" size="sm" onclick={() => clearConfirmOpen = false}>Cancel</Button>
 				<Button variant="destructive" size="sm" onclick={clearAllCuts}>Delete All</Button>

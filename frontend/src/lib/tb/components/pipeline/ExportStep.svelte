@@ -15,6 +15,7 @@
 		downloadChapterDeck,
 		downloadMegaDeck
 	} from '$lib/tb/stores/bookWorkspace';
+	import { allCuts } from '$lib/tb/stores/cutStore';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import * as Alert from '$lib/components/ui/alert/index.js';
@@ -47,7 +48,7 @@
 	let splitUnits = $derived($splitProcessingUnitList);
 	let excludedChapterCount = $derived(flatChapters.filter(n => n.excluded).length);
 	let excludedPages = $derived($excludedPageSet);
-	let activeCuts = $derived($workspace.cuts.filter((c) => !excludedPages.has(c.page_number)));
+	let activeCuts = $derived($allCuts.filter((c) => !excludedPages.has(c.page_number)));
 	let cardCount = $derived(estimateCardCount(activeCuts));
 
 	let splitIncludedChapters = $derived(splitUnits.map((unit) => unit.root));
@@ -204,7 +205,7 @@
 
 	<!-- Action bar -->
 	<div class="flex flex-wrap items-center gap-3">
-		<Button onclick={generateMegaDeck} disabled={isExporting || $workspace.cuts.length === 0 || splitIncludedChapters.length === 0} class="gap-2">
+		<Button onclick={generateMegaDeck} disabled={isExporting || $allCuts.length === 0 || splitIncludedChapters.length === 0} class="gap-2">
 			{#if isExporting}
 				<Loader2 class="h-4 w-4 animate-spin" />
 			{:else}
@@ -212,7 +213,7 @@
 			{/if}
 			Download Mega Deck (.apkg)
 		</Button>
-		<Button variant="outline" onclick={exportAsZip} disabled={isZipExporting || $workspace.cuts.length === 0} class="gap-2">
+		<Button variant="outline" onclick={exportAsZip} disabled={isZipExporting || $allCuts.length === 0} class="gap-2">
 			{#if isZipExporting}
 				<Loader2 class="h-4 w-4 animate-spin" />
 			{:else}
@@ -240,7 +241,7 @@
 					<Button
 						variant="outline"
 						size="sm"
-						onclick={() => downloadChapterDeck(bookId, chapter.id, chapter.title, $workspace.cuts)}
+						onclick={() => downloadChapterDeck(bookId, chapter.id, chapter.title, $allCuts)}
 						class="gap-1.5"
 					>
 						<Download class="h-3.5 w-3.5" />

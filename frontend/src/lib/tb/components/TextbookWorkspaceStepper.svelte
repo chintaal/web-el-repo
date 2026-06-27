@@ -6,6 +6,7 @@
 		splitProcessingUnitList,
 		type PipelineStep
 	} from '$lib/tb/stores/bookWorkspace';
+	import { allCuts } from '$lib/tb/stores/cutStore';
 	import { cn } from '$lib/utils.js';
 	import Check from '@lucide/svelte/icons/check';
 	import Search from '@lucide/svelte/icons/search';
@@ -89,11 +90,11 @@
 
 	function isComplete(id: WorkspaceStepId): boolean {
 		if (id === 'structure') return $chapterList.length > 0;
-		if (id === 'manual-cut') return $workspace.cuts.length > 0;
-		if (id === 'auto-cut') return $workspace.cuts.length > 0;
-		if (id === 'ankify') return $splitProcessingUnitList.length > 0 && $workspace.cuts.length > 0;
+		if (id === 'manual-cut') return $allCuts.length > 0;
+		if (id === 'auto-cut') return $allCuts.length > 0;
+		if (id === 'ankify') return $splitProcessingUnitList.length > 0 && $allCuts.length > 0;
 		if (id === 'pipeline') {
-			return $chapterList.length > 0 || $workspace.cuts.length > 0;
+			return $chapterList.length > 0 || $allCuts.length > 0;
 		}
 		return ORDER[id] < ORDER[activeStep];
 	}
@@ -110,7 +111,7 @@
 	class="rounded-xl border border-border/70 bg-card/80 px-3 py-3 shadow-[var(--shadow-xs)] backdrop-blur-sm"
 	aria-label="Textbook pipeline steps"
 >
-	<div class="flex items-center overflow-x-auto">
+	<div class="nav-scroll flex items-center snap-x snap-mandatory scroll-px-3 overflow-x-auto">
 		{#each STEPS as step, i (step.id)}
 			{@const complete = isComplete(step.id)}
 			{@const current = step.id === activeStep}
@@ -118,14 +119,14 @@
 
 			<button
 				type="button"
-				class="group flex min-w-0 flex-1 flex-col items-center"
+				class="group flex min-w-0 flex-1 snap-center flex-col items-center"
 				onclick={() => goToStep(step)}
 			>
 				<div class="flex w-full items-center">
 					{#if i > 0}
 						<div
 							class={cn(
-								'h-0.5 min-w-3 flex-1 transition-colors duration-300',
+								'h-0.5 min-w-3 flex-1 transition-colors duration-200 ease-out',
 								complete || current ? 'bg-primary/70' : 'bg-border'
 							)}
 						></div>
@@ -135,7 +136,7 @@
 
 					<div
 						class={cn(
-							'flex size-8 shrink-0 items-center justify-center rounded-full border-2 transition-all duration-300',
+							'flex size-8 shrink-0 items-center justify-center rounded-full border-2 transition-all duration-200 ease-out',
 							complete
 								? 'border-primary bg-primary text-primary-foreground shadow-sm shadow-primary/20'
 								: current
@@ -153,7 +154,7 @@
 					{#if i < STEPS.length - 1}
 						<div
 							class={cn(
-								'h-0.5 min-w-3 flex-1 transition-colors duration-300',
+								'h-0.5 min-w-3 flex-1 transition-colors duration-200 ease-out',
 								complete ? 'bg-primary/70' : 'bg-border'
 							)}
 						></div>
@@ -187,7 +188,7 @@
 		<div class="mt-3 flex justify-end border-t border-border/60 pt-3">
 			<button
 				type="button"
-				class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/10"
+				class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-primary transition-colors duration-150 hover:bg-primary/10"
 				onclick={() => goToStep(nextStep)}
 			>
 				Continue to {nextStep.label}

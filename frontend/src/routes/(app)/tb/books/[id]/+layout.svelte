@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { onMount } from 'svelte';
+	import type { Component } from 'svelte';
 	import { apiClient } from '$lib/api/client';
 	import { workspace } from '$lib/tb/stores/bookWorkspace';
 	import { toast } from '$lib/stores/toast';
@@ -18,6 +19,8 @@
 	import Scissors from '@lucide/svelte/icons/scissors';
 	import Zap from '@lucide/svelte/icons/zap';
 	import Package from '@lucide/svelte/icons/package';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import TextbookWorkspaceStepper, {
 		type WorkspaceStepId
 	} from '$lib/tb/components/TextbookWorkspaceStepper.svelte';
@@ -29,6 +32,16 @@
 	let deleteBookOpen = $state(false);
 	let deletingBook = $state(false);
 	let hydratingWorkspace = $state(false);
+	let chapterSidebarOpen = $state(false);
+
+	interface ToolNavItem {
+		id: string;
+		label: string;
+		icon: Component;
+		href: string;
+		match: (pathname: string) => boolean;
+		badge?: string;
+	}
 
 	// Initialize workspace once from layout data. Idempotent per book.
 	$effect(() => {
@@ -63,6 +76,7 @@
 
 	let currentPath = $derived($page.url.pathname);
 	let activeStep = $derived.by((): WorkspaceStepId => {
+		if (currentPath.includes('/studio')) return 'manual-cut';
 		if (currentPath.includes('/chapter-splitter')) return 'structure';
 		if (currentPath.includes('/manual-cutter')) return 'manual-cut';
 		if (currentPath.includes('/pdf-cutter')) return 'manual-cut';
@@ -70,9 +84,71 @@
 		if (currentPath.includes('/anki-builder') || currentPath.includes('/ankify')) return 'ankify';
 		return 'pipeline';
 	});
+	let isStudioRoute = $derived(currentPath.includes('/studio'));
 	let showSecondaryNav = $derived(
-		currentPath.includes('/splits') || currentPath.includes('/tree') || currentPath.includes('/chapter/')
+		currentPath.includes('/splits') ||
+			currentPath.includes('/tree') ||
+			currentPath.includes('/chapter/')
 	);
+
+	let toolNavItems = $derived.by((): ToolNavItem[] => [
+		{
+			id: 'studio',
+			label: 'Studio',
+			icon: Sparkles,
+			href: `/tb/books/${bookId}/studio`,
+			match: (p) => p.includes('/studio'),
+			badge: 'new'
+		},
+		{
+			id: 'manual-cutter',
+			label: 'Manual Cutter',
+			icon: Scissors,
+			href: `/tb/manual-cutter/${bookId}`,
+			match: (p) => p.includes('/manual-cutter/')
+		},
+		{
+			id: 'pdf-cutter',
+			label: 'PDF Cutter',
+			icon: Scissors,
+			href: `/tb/books/${bookId}/pdf-cutter`,
+			match: (p) => p.includes('/pdf-cutter')
+		},
+		{
+			id: 'auto-cutter',
+			label: 'Auto-Cutter',
+			icon: Zap,
+			href: `/tb/books/${bookId}/auto-cutter`,
+			match: (p) => p.includes('/auto-cutter')
+		},
+		{
+			id: 'cut-editor',
+			label: 'Cut Editor',
+			icon: Package,
+			href: `/tb/books/${bookId}/ankify`,
+			match: (p) => p.includes('/ankify') || p.includes('/anki-builder')
+		},
+		{
+			id: 'splits',
+			label: 'Splits',
+			icon: Files,
+			href: `/tb/books/${bookId}/splits`,
+			match: (p) => p.includes('/splits')
+		},
+		{
+			id: 'tree',
+			label: 'Tree',
+			icon: Network,
+			href: `/tb/books/${bookId}/tree`,
+			match: (p) => p.includes('/tree')
+		}
+	]);
+
+	// Close mobile chapter drawer on route change.
+	$effect(() => {
+		currentPath;
+		chapterSidebarOpen = false;
+	});
 
 	async function confirmDeleteBook() {
 		if (deletingBook) return;
@@ -90,11 +166,13 @@
 	}
 </script>
 
-<div class="flex min-h-screen">
-	<!-- Universal book chapter sidebar -->
-	<BookChapterSidebar onOpenManager={() => (showChapterManager = true)} />
+<div class="flex min-h-full min-w-0">
+	<BookChapterSidebar
+		open={chapterSidebarOpen}
+		onOpenChange={(open) => (chapterSidebarOpen = open)}
+		onOpenManager={() => (showChapterManager = true)}
+	/>
 
-	<!-- Chapter manager modal -->
 	<ChapterManagerModal
 		open={showChapterManager}
 		onClose={() => {
@@ -102,12 +180,23 @@
 		}}
 	/>
 
-	<!-- Main workspace pane -->
-	<div class="min-w-0 flex-1">
-		<!-- Sticky header shared across all book sub-views -->
+	<div
+		class="min-w-0 flex-1 [--book-workspace-header:10.5rem] {isStudioRoute
+			? '[--book-workspace-header:7.5rem]'
+			: ''}"
+	>
 		<header class="shell-header sticky top-0 z-20">
-			<!-- Top bar: book title + actions -->
-			<div class="flex items-center gap-3 px-5 py-2.5">
+			<div class="flex items-center gap-2 px-4 py-2.5 sm:px-5">
+				<Button
+					variant="ghost"
+					size="icon"
+					class="size-8 shrink-0 lg:hidden"
+					onclick={() => (chapterSidebarOpen = true)}
+					aria-label="Open chapter sidebar"
+				>
+					<PanelLeft class="size-4" />
+				</Button>
+
 				<div class="min-w-0 flex-1">
 					<h1 class="truncate text-[15px] font-semibold tracking-tight">
 						{$workspace.book?.title ?? 'Book'}
@@ -117,31 +206,38 @@
 					{/if}
 				</div>
 
-				<!-- Utility actions -->
 				<div class="flex items-center gap-1">
 					<button
-						class="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+						type="button"
+						class="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground"
 						onclick={() => workspace.refresh(bookId)}
 						title="Refresh"
 					>
 						<RefreshCw class="h-3.5 w-3.5" />
 					</button>
 
-					<!-- More menu -->
 					<details class="relative">
-						<summary class="flex h-8 w-8 list-none items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer">
+						<summary
+							class="flex h-8 w-8 list-none cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground"
+						>
 							<MoreHorizontal class="h-3.5 w-3.5" />
 						</summary>
-						<div class="absolute right-0 top-full z-30 mt-1.5 min-w-52 rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-lg">
+						<div
+							class="absolute right-0 top-full z-30 mt-1.5 min-w-52 rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-lg"
+						>
 							<button
-								class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-accent"
-								onclick={() => { showChapterManager = true; }}
+								type="button"
+								class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors duration-150 hover:bg-accent"
+								onclick={() => {
+									showChapterManager = true;
+								}}
 							>
 								<BookOpen class="h-3.5 w-3.5 text-muted-foreground" />Chapter Manager
 							</button>
 							<div class="my-1 h-px bg-border"></div>
 							<button
-								class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-destructive transition-colors hover:bg-destructive/10"
+								type="button"
+								class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-destructive transition-colors duration-150 hover:bg-destructive/10"
 								onclick={() => (deleteBookOpen = true)}
 							>
 								<Trash2 class="h-3.5 w-3.5" />Delete Book
@@ -151,41 +247,46 @@
 				</div>
 			</div>
 
-			<!-- Guided pipeline stepper -->
-			<div class="px-5 pb-3">
-				<TextbookWorkspaceStepper {bookId} activeStep={activeStep} />
-			</div>
+			{#if !isStudioRoute}
+				<div class="px-4 pb-3 sm:px-5">
+					<TextbookWorkspaceStepper {bookId} activeStep={activeStep} />
+				</div>
+			{/if}
 
-			<!-- Secondary utilities -->
-			<nav class="flex flex-wrap items-center gap-1 border-t border-border/50 px-5 py-1.5">
-				<span class="mr-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground/60">Tools</span>
-				<button class="nav-pill text-xs" onclick={() => goto(`/tb/manual-cutter/${bookId}`)}>
-					<Scissors class="h-3 w-3" />Manual Cutter
-				</button>
-				<button class="nav-pill text-xs" onclick={() => goto(`/tb/books/${bookId}/pdf-cutter`)}>
-					<Scissors class="h-3 w-3" />PDF Cutter
-				</button>
-				<button class="nav-pill text-xs" onclick={() => goto(`/tb/books/${bookId}/auto-cutter`)}>
-					<Zap class="h-3 w-3" />Auto-Cutter
-				</button>
-				<button class="nav-pill text-xs" onclick={() => goto(`/tb/books/${bookId}/ankify`)}>
-					<Package class="h-3 w-3" />Cut Editor
-				</button>
-				<button class="nav-pill text-xs" onclick={() => goto(`/tb/books/${bookId}/splits`)}>
-					<Files class="h-3 w-3" />Splits
-				</button>
-				<button class="nav-pill text-xs" onclick={() => goto(`/tb/books/${bookId}/tree`)}>
-					<Network class="h-3 w-3" />Tree
-				</button>
+			<nav
+				class="nav-scroll flex flex-wrap items-center gap-1 border-t border-border/50 px-4 py-2 sm:px-5"
+				aria-label="Book tools"
+			>
+				<span class="mr-1 shrink-0 text-[10px] font-medium uppercase tracking-wide text-muted-foreground/60"
+					>Tools</span
+				>
+				{#each toolNavItems as item (item.id)}
+					{@const Icon = item.icon}
+					<button
+						type="button"
+						class="nav-pill text-xs"
+						data-active={item.match(currentPath)}
+						onclick={() => goto(item.href)}
+					>
+						<Icon class="h-3 w-3" />
+						{item.label}
+						{#if item.badge}
+							<span class="nav-pill-badge">{item.badge}</span>
+						{/if}
+					</button>
+				{/each}
 				{#if showSecondaryNav}
-					<button class="nav-pill text-xs ml-auto" onclick={() => goto(`/tb/books/${bookId}`)}>
+					<button
+						type="button"
+						class="nav-pill ml-auto text-xs"
+						onclick={() => goto(`/tb/books/${bookId}`)}
+					>
 						<BookOpen class="h-3 w-3" />Back to pipeline
 					</button>
 				{/if}
 			</nav>
 		</header>
 
-		<!-- Sub-view content -->
 		{@render children()}
 	</div>
 </div>
@@ -195,7 +296,8 @@
 		<AlertDialog.Header>
 			<AlertDialog.Title>Delete book?</AlertDialog.Title>
 			<AlertDialog.Description>
-				This permanently deletes {$workspace.book?.title ?? 'this book'} and its generated data. This action cannot be undone.
+				This permanently deletes {$workspace.book?.title ?? 'this book'} and its generated data. This
+				action cannot be undone.
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer>

@@ -2,7 +2,7 @@
  * Universal Cut Store — single source of truth for all cuts across the application.
  *
  * Replaces:
- * - `workspace.cuts` in bookWorkspace.ts (still reads from here)
+ * - `workspace.cuts` in bookWorkspace.ts (removed — workspace derived stores now read `allCuts` here)
  * - Local `cuts` arrays in pdf-cutter/[id] and auto-cutter/[id]
  * - The deprecated `cuts.ts` store
  *
@@ -14,7 +14,7 @@
  * - Undo/redo stack for editor operations
  */
 import { writable, derived, get } from 'svelte/store';
-import type { Cut, CutBatchUpdateItem } from '$lib/api/types';
+import type { Cut, CutBatchUpdateItem, ProposedCut } from '$lib/api/types';
 import { apiClient } from '$lib/api/client';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -34,6 +34,14 @@ export interface CutStoreState {
 	loading: boolean;
 	/** Last error message. */
 	error: string;
+	/**
+	 * Transient "proposed layer": cuts produced by a tool run (auto-detect, cv-cards, …)
+	 * that the user can review and Accept/Reject. NOT persisted and NOT part of the
+	 * undo stack — only Accept (which commits them as real cuts) is undoable.
+	 */
+	proposed: ProposedCut[];
+	/** Which tool/module produced the current proposed overlay. */
+	proposedOrigin: OriginModule | null;
 }
 
 export interface UndoableAction {
@@ -46,6 +54,43 @@ export interface UndoableAction {
 	timestamp: number;
 }
 
+/**
+ * Map a transient ProposedCut (from a tool run) into a creatable Cut input.
+ * Tool-specific signals (suitability, heading path, keywords, span) are preserved
+ * in `extra_metadata` so nothing is lost when the proposed cut is committed.
+ */
+function proposedToCutInput(
+	p: ProposedCut,
+	bookId: number
+): Omit<Cut, 'id' | 'created_at' | 'updated_at' | 'version'> {
+	return {
+		book_id: bookId,
+		page_number: p.page_number,
+		x: p.x,
+		y: p.y,
+		width: p.width,
+		height: p.height,
+		absolute_y: p.absolute_y,
+		absolute_height: p.absolute_height,
+		section_type: p.section_type,
+		section_order: p.section_order,
+		card_type: 'basic',
+		front_text: p.front_text,
+		back_text: p.back_text,
+		tags: p.heading_path || undefined,
+		extra_metadata: {
+			suitability_score: p.suitability_score,
+			suitability_label: p.suitability_label,
+			heading_path: p.heading_path,
+			card_index: p.card_index,
+			content_type: p.content_type,
+			keywords: p.keywords,
+			...(p.semantic_type ? { semantic_type: p.semantic_type } : {}),
+			...(p.end_page != null ? { end_page: p.end_page, end_y: p.end_y } : {})
+		}
+	};
+}
+
 // ── Store factory ─────────────────────────────────────────────────────────────
 
 function createCutStore() {
@@ -56,6 +101,8 @@ function createCutStore() {
 		failedIds: new Set(),
 		loading: false,
 		error: '',
+		proposed: [],
+		proposedOrigin: null,
 	};
 
 	const { subscribe, set, update } = writable<CutStoreState>(blank);
@@ -138,7 +185,7 @@ function createCutStore() {
 		}, SAVE_DEBOUNCE_MS);
 	}
 
-	return {
+	const api = {
 		subscribe,
 
 		// ── Lifecycle ─────────────────────────────────────────────────────
@@ -155,6 +202,8 @@ function createCutStore() {
 					failedIds: new Set(),
 					loading: false,
 					error: '',
+					proposed: [],
+					proposedOrigin: null,
 				});
 				undoStack = [];
 				redoStack = [];
@@ -176,6 +225,8 @@ function createCutStore() {
 				failedIds: new Set(),
 				loading: false,
 				error: '',
+				proposed: [],
+				proposedOrigin: null,
 			});
 			undoStack = [];
 			redoStack = [];
@@ -537,7 +588,45 @@ function createCutStore() {
 		clearError() {
 			update(s => ({ ...s, error: '' }));
 		},
+
+		// ── Proposed layer (transient tool-run overlay; NOT persisted, NOT in undo) ──
+
+		/** Replace the proposed-cut overlay produced by a tool run (auto-detect, cv-cards, …). */
+		setProposed(cuts: ProposedCut[], origin: OriginModule) {
+			update(s => ({ ...s, proposed: cuts, proposedOrigin: origin }));
+		},
+
+		/** Discard the proposed overlay without committing. */
+		clearProposed() {
+			update(s => ({ ...s, proposed: [], proposedOrigin: null }));
+		},
+
+		/** Commit ALL proposed cuts as real cuts (one undoable batch), then clear the overlay. */
+		async acceptProposed(): Promise<Cut[]> {
+			const state = snapshot();
+			if (state.proposed.length === 0 || state.bookId == null) return [];
+			const origin = state.proposedOrigin ?? undefined;
+			const inputs = state.proposed.map((p) => proposedToCutInput(p, state.bookId!));
+			const created = await api.createCutsBatch(inputs, origin);
+			update(s => ({ ...s, proposed: [], proposedOrigin: null }));
+			return created;
+		},
+
+		/** Commit only the proposed cuts whose temp_id is in `tempIds`; keep the rest for review. */
+		async acceptProposedSubset(tempIds: Set<string>): Promise<Cut[]> {
+			const state = snapshot();
+			if (state.bookId == null) return [];
+			const chosen = state.proposed.filter((p) => tempIds.has(p.temp_id));
+			if (chosen.length === 0) return [];
+			const origin = state.proposedOrigin ?? undefined;
+			const inputs = chosen.map((p) => proposedToCutInput(p, state.bookId!));
+			const created = await api.createCutsBatch(inputs, origin);
+			update(s => ({ ...s, proposed: s.proposed.filter((p) => !tempIds.has(p.temp_id)) }));
+			return created;
+		},
 	};
+
+	return api;
 }
 
 export const cutStore = createCutStore();
@@ -577,3 +666,9 @@ export const isSaving = derived(cutStore, ($s) => $s.pendingIds.size > 0);
 
 /** Whether the store has an error. */
 export const hasError = derived(cutStore, ($s) => $s.error.length > 0);
+
+/** Transient proposed-cut overlay from the latest tool run (pre-accept review). */
+export const proposedCuts = derived(cutStore, ($s) => $s.proposed);
+
+/** Whether a tool run has proposed cuts awaiting accept/reject. */
+export const hasProposed = derived(cutStore, ($s) => $s.proposed.length > 0);
